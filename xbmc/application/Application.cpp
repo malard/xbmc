@@ -1875,7 +1875,8 @@ std::shared_ptr<CFileItem> PlayableItem(const CFileItem& item)
 }
 } // namespace
 
-bool CApplication::PlayMedia(const CFileItem& item, const std::string& player /* = "" */,
+bool CApplication::PlayMedia(const CFileItem& item,
+                             const std::string& player /* = "" */,
                              std::optional<PLAYLIST::Type> type /* = std::nullopt */,
                              std::optional<int> position /* = std::nullopt */)
 {
@@ -2002,7 +2003,7 @@ void CApplication::PlaybackCleanup()
   if (!appPlayer->IsPlayingVideo())
   {
     // leaving full-screen video resets the resolution; otherwise reset it here
-    if(!LeavePlaybackWindow(PlaybackWindow::Video))
+    if (!LeavePlaybackWindow(PlaybackWindow::Video))
     {
       CServiceBroker::GetWinSystem()->GetGfxContext().SetFullScreenVideo(false);
     }
