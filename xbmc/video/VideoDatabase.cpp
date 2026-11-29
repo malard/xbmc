@@ -9511,6 +9511,8 @@ bool CVideoDatabase::GetMoviesByWhere(
               itemUrl.AddOption("assetType", static_cast<int>(VideoAssetType::VERSION));
               //! @todo reset hasvideoversions/hasvideoextras or not? have to let the implementation
               //! mature to decide.
+              //item->GetVideoInfoTag()->SetHasVideoVersions(false);
+              //item->GetVideoInfoTag()->SetHasVideoExtras(false);
             }
             else if (!flattenVersions && (movie.HasVideoVersions() || movie.HasVideoExtras()))
             {
@@ -9736,7 +9738,6 @@ bool CVideoDatabase::GetRecentlyAdded(MEDIA::TYPE type,
     }
   }
 
-  // The limit is the query's, as a limit in the sort only applies when the list is sorted
   Filter filter;
   filter.order = PrepareSQL("dateAdded desc, %s desc", std::string{IdColumnOf(type)}.c_str());
   filter.limit = PrepareSQL("%u", limit ? limit : CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_iVideoLibraryRecentlyAddedItems);
@@ -9897,16 +9898,14 @@ bool CVideoDatabase::HasContent(VideoDbContentType type)
 
 CVideoDatabase::Totals CVideoDatabase::GetTotals() const
 {
-  const auto count{[this](const std::string& view, const std::string& expression)
-                   { return std::atoi(GetSingleValue(view, expression).c_str()); }};
-  return {.movies = count("movie_view", "count(1)"),
-          .moviesWatched = count("movie_view", "count(playCount)"),
-          .tvShows = count("tvshow_view", "count(1)"),
-          .tvShowsWatched = count("tvshow_view", "sum(watchedcount = totalcount)"),
-          .episodes = count("tvshow_view", "sum(totalcount)"),
-          .episodesWatched = count("tvshow_view", "sum(watchedcount)"),
-          .musicVideos = count("musicvideo_view", "count(1)"),
-          .musicVideosWatched = count("musicvideo_view", "count(playCount)")};
+  return {.movies = GetSingleValueInt("movie_view", "count(1)"),
+          .moviesWatched = GetSingleValueInt("movie_view", "count(playCount)"),
+          .tvShows = GetSingleValueInt("tvshow_view", "count(1)"),
+          .tvShowsWatched = GetSingleValueInt("tvshow_view", "sum(watchedcount = totalcount)"),
+          .episodes = GetSingleValueInt("tvshow_view", "sum(totalcount)"),
+          .episodesWatched = GetSingleValueInt("tvshow_view", "sum(watchedcount)"),
+          .musicVideos = GetSingleValueInt("musicvideo_view", "count(1)"),
+          .musicVideosWatched = GetSingleValueInt("musicvideo_view", "count(playCount)")};
 }
 
 ScraperPtr CVideoDatabase::GetScraperForPath(const std::string& strPath,
