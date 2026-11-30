@@ -16,11 +16,12 @@
 #include "music/MusicDbPaths.h"
 #include "resources/LocalizeStrings.h"
 #include "resources/ResourcesComponent.h"
+#include "utils/URIUtils.h"
 #include "video/VideoDbPaths.h"
 
 #include <optional>
 #include <string>
-
+#include <vector>
 
 namespace
 {
@@ -28,6 +29,7 @@ struct Destination
 {
   int window;
   std::string root;
+  bool namesFile{false}; //!< whether an event's path is a file rather than a folder
 };
 
 std::optional<Destination> DestinationFor(KODI::MEDIA::TYPE type)
@@ -38,16 +40,16 @@ std::optional<Destination> DestinationFor(KODI::MEDIA::TYPE type)
       return Destination{WINDOW_VIDEO_NAV,
                          XFILE::CSourcesDirectory::PathOf(KODI::MEDIA::MediaSection::VIDEO)};
     case KODI::MEDIA::TYPE::MOVIE:
-      return Destination{WINDOW_VIDEO_NAV, KODI::VIDEO::DB_PATH::MOVIE_TITLES};
+      return Destination{WINDOW_VIDEO_NAV, KODI::VIDEO::DB_PATH::MOVIE_TITLES, true};
     case KODI::MEDIA::TYPE::VIDEO_COLLECTION:
       return Destination{WINDOW_VIDEO_NAV, KODI::VIDEO::DB_PATH::MOVIE_SETS};
     case KODI::MEDIA::TYPE::MUSIC_VIDEO:
-      return Destination{WINDOW_VIDEO_NAV, KODI::VIDEO::DB_PATH::MUSICVIDEO_TITLES};
+      return Destination{WINDOW_VIDEO_NAV, KODI::VIDEO::DB_PATH::MUSICVIDEO_TITLES, true};
     case KODI::MEDIA::TYPE::TV_SHOW:
     case KODI::MEDIA::TYPE::SEASON:
       return Destination{WINDOW_VIDEO_NAV, KODI::VIDEO::DB_PATH::TVSHOW_TITLES};
     case KODI::MEDIA::TYPE::EPISODE:
-      return Destination{WINDOW_VIDEO_NAV, KODI::VIDEO::DB_PATH::TVSHOW_TITLES};
+      return Destination{WINDOW_VIDEO_NAV, KODI::VIDEO::DB_PATH::TVSHOW_TITLES, true};
     case KODI::MEDIA::TYPE::MUSIC:
       return Destination{WINDOW_MUSIC_NAV,
                          XFILE::CSourcesDirectory::PathOf(KODI::MEDIA::MediaSection::MUSIC)};
@@ -56,7 +58,7 @@ std::optional<Destination> DestinationFor(KODI::MEDIA::TYPE type)
     case KODI::MEDIA::TYPE::ALBUM:
       return Destination{WINDOW_MUSIC_NAV, KODI::MUSIC::DB_PATH::ALBUMS};
     case KODI::MEDIA::TYPE::SONG:
-      return Destination{WINDOW_MUSIC_NAV, KODI::MUSIC::DB_PATH::SONGS};
+      return Destination{WINDOW_MUSIC_NAV, KODI::MUSIC::DB_PATH::SONGS, true};
     case KODI::MEDIA::TYPE::NONE:
     case KODI::MEDIA::TYPE::VIDEO_VERSION:
       break;
@@ -95,8 +97,12 @@ bool CMediaLibraryEvent::Execute() const
   if (!destination)
     return false;
 
-  const std::string path{m_mediaPath.empty() ? std::string{destination->root} : m_mediaPath};
-  CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(destination->window,
-                                                              {path, "return"});
+  std::vector<std::string> params{m_mediaPath.empty() ? destination->root : m_mediaPath, "return"};
+  if (destination->namesFile && !m_mediaPath.empty())
+  {
+    params[0] = URIUtils::GetDirectory(m_mediaPath);
+    params.push_back(m_mediaPath);
+  }
+  CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(destination->window, params);
   return true;
 }
