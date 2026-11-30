@@ -163,8 +163,8 @@ void CAirTunesServer::RefreshCoverArt(const char *outputFilename/* = NULL*/)
           : std::string{};
   if (!pipeName.empty())
   {
-    // UpdateInfo copies the mime type and replaces the whole art map, so an empty url clears the
-    // previous thumbnail and the default icon has to travel with it.
+    // UpdateInfo overwrites the mime type and replaces the whole art map, so an empty url clears
+    // the previous thumbnail and the default icon has to travel with it.
     auto item = std::make_unique<CFileItem>();
     item->SetPath(pipeName);
     item->SetMimeType("audio/x-xbmc-pcm");
