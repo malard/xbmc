@@ -35,52 +35,52 @@ enum class Type;
 
 namespace JSONRPC
 {
-  enum PlayerType
-  {
-    None,
-    Video,
-    Audio,
-    Picture
+enum PlayerType
+{
+  None,
+  Video,
+  Audio,
+  Picture
 };
 
-  class CPlayerOperations : CFileItemHandler
-  {
-  public:
-    static JSONRPC_STATUS GetPlayers(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GetProperties(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GetItem(const CVariant& parameterObject, CVariant& result);
+class CPlayerOperations : CFileItemHandler
+{
+public:
+  static JSONRPC_STATUS GetPlayers(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetProperties(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetItem(const CVariant& parameterObject, CVariant& result);
   static JSONRPC_STATUS SetProperties(const CVariant& parameterObject, CVariant& result);
   static JSONRPC_STATUS VolumeUp(const CVariant& parameterObject, CVariant& result);
-  static JSONRPC_STATUS VolumeDown(const CVariant &parameterObject, CVariant &result);
+  static JSONRPC_STATUS VolumeDown(const CVariant& parameterObject, CVariant& result);
 
-    static JSONRPC_STATUS PlayPause(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS Stop(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GetAudioDelay(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS SetAudioDelay(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS PlayPause(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Stop(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetAudioDelay(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetAudioDelay(const CVariant& parameterObject, CVariant& result);
   static JSONRPC_STATUS NotifyAudioChainReady(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS SetSpeed(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS SetTempo(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS Seek(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetSpeed(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetTempo(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Seek(const CVariant& parameterObject, CVariant& result);
 
-    static JSONRPC_STATUS Move(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS Zoom(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS SetViewMode(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GetViewMode(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Move(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Zoom(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetViewMode(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetViewMode(const CVariant& parameterObject, CVariant& result);
   static JSONRPC_STATUS SetGeometry(const CVariant& parameterObject, CVariant& result);
   static JSONRPC_STATUS GetGeometry(const CVariant& parameterObject, CVariant& result);
-  static JSONRPC_STATUS GetDeclaredAspectRatio(const CVariant &parameterObject, CVariant &result);
-    static JSONRPC_STATUS Rotate(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetDeclaredAspectRatio(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Rotate(const CVariant& parameterObject, CVariant& result);
 
-    static JSONRPC_STATUS Open(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GoTo(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS SetPartymode(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Open(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GoTo(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetPartymode(const CVariant& parameterObject, CVariant& result);
 
-    static JSONRPC_STATUS SetAudioStream(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS AddSubtitle(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS SetSubtitle(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS SetVideoStream(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetAudioStream(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS AddSubtitle(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetSubtitle(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetVideoStream(const CVariant& parameterObject, CVariant& result);
 
-    static JSONRPC_STATUS GetChapters(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetChapters(const CVariant& parameterObject, CVariant& result);
 
 protected:
   /*!
@@ -98,7 +98,7 @@ protected:
                                      CFileItemList& pictures,
                                      CFileItemList& media,
                                      std::set<std::string>* visitedPaths = nullptr);
-    static JSONRPC_STATUS PlayFileItemList(CFileItemList& list,
+  static JSONRPC_STATUS PlayFileItemList(CFileItemList& list,
                                          const CVariant& options,
                                          CVariant& result);
   /*!
@@ -122,7 +122,7 @@ private:
    * for "playing" everything playing (the playback and a slideshow beside it), or the playlist the
    * player would act on.
    */
-  static std::vector<PlayerType> GetTargets(const CVariant & playlist);
+  static std::vector<PlayerType> GetTargets(const CVariant& playlist);
   /*!
    * \brief The player a query answers for: the first of GetTargets(), or None when nothing plays
    * or \p playlist names one that is idle.
@@ -156,13 +156,18 @@ private:
    * the one matching the player; none for the slideshow.
    */
   static std::optional<KODI::PLAYLIST::Type> GetPlayList(PlayerType player, const CVariant& named);
-    static JSONRPC_STATUS StartSlideshow(const std::string& path, bool recursive, bool random, const std::string &firstPicturePath = "");
-    static void SendSlideshowAction(int actionID);
+  static JSONRPC_STATUS StartSlideshow(const std::string& path,
+                                       bool recursive,
+                                       bool random,
+                                       const std::string& firstPicturePath = "");
+  static void SendSlideshowAction(int actionID);
   //! The value of a property answered without a player, InvalidParams when \p property is not one.
   static JSONRPC_STATUS GetOutputValue(const std::string& property, CVariant& result);
-    static JSONRPC_STATUS GetPropertyValue(PlayerType player, const std::string &property, CVariant &result,
+  static JSONRPC_STATUS GetPropertyValue(PlayerType player,
+                                         const std::string& property,
+                                         CVariant& result,
                                          const CVariant& named = CVariant());
-    static bool IsPVRChannel();
-    static std::shared_ptr<PVR::CPVREpgInfoTag> GetCurrentEpg();
-  };
+  static bool IsPVRChannel();
+  static std::shared_ptr<PVR::CPVREpgInfoTag> GetCurrentEpg();
+};
 } // namespace JSONRPC

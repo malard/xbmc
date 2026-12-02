@@ -3755,7 +3755,7 @@
         },
         {
           "name": "lastPlayed",
-          "description": "Setting a valid lastPlayed without a playCount will force playCount to 1.",
+          "description": "An empty string clears it, which a file left watched refuses with InvalidParams. It never changes the play count.",
           "schema": {
             "$ref": "#/components/schemas/Optional.String"
           }
@@ -7821,9 +7821,6 @@
         },
         {
           "$ref": "#/components/errors/InvalidParams"
-        },
-        {
-          "$ref": "#/components/errors/InternalError"
         },
         {
           "$ref": "#/components/errors/BadPermission"

@@ -373,7 +373,8 @@ void CFileItemHandler::FillDetails(const ISerializable* info,
 
   for (const auto& fieldIt : originalFields)
   {
-    if (GetField(fieldIt, serialization, item, result, fetchedArt, epgRecording, epgTimer, thumbLoader) &&
+    if (GetField(fieldIt, serialization, item, result, fetchedArt, epgRecording, epgTimer,
+                 thumbLoader) &&
         result.isMember(fieldIt) && !result[fieldIt].empty())
       fields.erase(fieldIt);
   }
@@ -406,7 +407,8 @@ void CFileItemHandler::HandleFileItemList(const char *ID, bool allowFile, const 
   for (int i = start; i < end; i++)
   {
     CFileItemPtr item = items.Get(i);
-    HandleFileItem(ID, allowFile, resultname, item, parameterObject, fields, result, true, thumbLoader.get());
+    HandleFileItem(ID, allowFile, resultname, item, parameterObject, fields, result, true,
+                   thumbLoader.get());
   }
 }
 
@@ -490,7 +492,8 @@ void CFileItemHandler::HandleFileItem(const char* ID,
         else if (item->HasMusicInfoTag())
         {
           const KODI::MEDIA::TYPE type = item->GetMusicInfoTag()->GetMediaType();
-          if (type == KODI::MEDIA::TYPE::ALBUM || type == KODI::MEDIA::TYPE::SONG || type == KODI::MEDIA::TYPE::ARTIST)
+          if (type == KODI::MEDIA::TYPE::ALBUM || type == KODI::MEDIA::TYPE::SONG ||
+              type == KODI::MEDIA::TYPE::ARTIST)
             object["type"] = NameOf(type);
           else if (!item->IsFolder())
             object["type"] = NameOf(KODI::MEDIA::TYPE::SONG);
@@ -498,7 +501,8 @@ void CFileItemHandler::HandleFileItem(const char* ID,
         else if (item->HasVideoInfoTag() && !item->GetVideoInfoTag()->m_type.empty())
         {
           const KODI::MEDIA::TYPE type = item->GetVideoInfoTag()->GetMediaType();
-          if (type == KODI::MEDIA::TYPE::MOVIE || type == KODI::MEDIA::TYPE::TV_SHOW || type == KODI::MEDIA::TYPE::EPISODE || type == KODI::MEDIA::TYPE::MUSIC_VIDEO)
+          if (type == KODI::MEDIA::TYPE::MOVIE || type == KODI::MEDIA::TYPE::TV_SHOW ||
+              type == KODI::MEDIA::TYPE::EPISODE || type == KODI::MEDIA::TYPE::MUSIC_VIDEO)
             object["type"] = NameOf(type);
         }
         else if (item->HasPictureInfoTag())

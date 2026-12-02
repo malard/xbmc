@@ -4869,7 +4869,6 @@
     "returns": "string",
     "errors": [
       "InvalidParams",
-      "InternalError",
       "NotFound"
     ],
     "reasons": {

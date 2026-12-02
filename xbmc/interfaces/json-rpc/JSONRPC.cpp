@@ -130,9 +130,11 @@ JSONRPC_STATUS CJSONRPC::Introspect(ITransportLayer* transport,
                                     const CVariant& parameterObject,
                                     CVariant& result)
 {
-  return CJSONServiceDescription::Print(result, transport, client,
-    parameterObject["getDescriptions"].asBoolean(), parameterObject["getMetadata"].asBoolean(), parameterObject["filterByTransport"].asBoolean(),
-    parameterObject["filter"]["id"].asString(), parameterObject["filter"]["type"].asString(), parameterObject["filter"]["getReferences"].asBoolean());
+  return CJSONServiceDescription::Print(
+      result, transport, client, parameterObject["getDescriptions"].asBoolean(),
+      parameterObject["getMetadata"].asBoolean(), parameterObject["filterByTransport"].asBoolean(),
+      parameterObject["filter"]["id"].asString(), parameterObject["filter"]["type"].asString(),
+      parameterObject["filter"]["getReferences"].asBoolean());
 }
 
 JSONRPC_STATUS CJSONRPC::Version(const CVariant& parameterObject, CVariant& result)

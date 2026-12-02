@@ -48,7 +48,7 @@ namespace
 {
 //! A directory that cannot be listed is missing when one above it can be; otherwise its source
 //! is out of reach.
-bool IsMissing(const std::string & directory)
+bool IsMissing(const std::string& directory)
 {
   std::string parent;
   for (std::string current = directory;
@@ -73,7 +73,7 @@ JSONRPC_STATUS CheckFile(const CVariant& parameterObject, CVariant& result)
 }
 } // namespace
 
-JSONRPC_STATUS CFileOperations::GetSources(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CFileOperations::GetSources(const CVariant& parameterObject, CVariant& result)
 {
   std::string media = parameterObject["media"].asString();
   StringUtils::ToLower(media);
@@ -162,15 +162,15 @@ JSONRPC_STATUS CFileOperations::GetDirectory(const CVariant& parameterObject, CV
           (section == MediaSection::MUSIC && item->HasMusicInfoTag()) ||
           (section == MediaSection::PICTURES && item->HasPictureInfoTag()) ||
           (section == MediaSection::FILES && !enrichFromLibrary) ||
-           URIUtils::IsUPnP(items.GetPath()))
-          filteredFiles.Add(item);
+          URIUtils::IsUPnP(items.GetPath()))
+        filteredFiles.Add(item);
       else
       {
         CFileItemPtr fileItem(new CFileItem());
         if (FillFileItem(item, fileItem, section, parameterObject))
-            filteredFiles.Add(fileItem);
+          filteredFiles.Add(fileItem);
         else
-            filteredFiles.Add(item);
+          filteredFiles.Add(item);
       }
     }
 
@@ -252,7 +252,8 @@ JSONRPC_STATUS CFileOperations::GetFileDetails(const CVariant& parameterObject, 
     param["properties"].append("file");
   param["properties"].append("fileType");
 
-  HandleFileItem("id", true, "fileDetails", item, parameterObject, param["properties"], result, false);
+  HandleFileItem("id", true, "fileDetails", item, parameterObject, param["properties"], result,
+                 false);
   return OK;
 }
 

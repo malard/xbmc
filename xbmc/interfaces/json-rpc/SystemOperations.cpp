@@ -24,11 +24,11 @@ JSONRPC_STATUS CSystemOperations::GetProperties(ITransportLayer* transport,
 {
   return GetNamedProperties(
       parameterObject, result, [client](const std::string& property, CVariant& value)
-      { return GetPropertyValue(client->GetPermissionFlags(), property, value);
-  });
+      { return GetPropertyValue(client->GetPermissionFlags(), property, value); });
 }
 
-JSONRPC_STATUS CSystemOperations::EjectOpticalDrive(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CSystemOperations::EjectOpticalDrive(const CVariant& parameterObject,
+                                                    CVariant& result)
 {
   return CBuiltins::GetInstance().Execute("EjectTray") == 0 ? ACK : FailedToExecute;
 }

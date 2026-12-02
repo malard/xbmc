@@ -219,7 +219,7 @@ JSONRPC_STATUS CPlaylistOperations::GetItems(const CVariant& parameterObject, CV
   return OK;
 }
 
-JSONRPC_STATUS CPlaylistOperations::Add(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CPlaylistOperations::Add(const CVariant& parameterObject, CVariant& result)
 {
   const PublishedPlayList* playList = FindPublished(parameterObject);
   if (!playList)
@@ -297,13 +297,13 @@ JSONRPC_STATUS CPlaylistOperations::Insert(const CVariant& parameterObject, CVar
   }
 
   CServiceBroker::GetPlayLists()->Insert(*playList->type, list,
-      static_cast<int>(parameterObject["position"].asInteger()));
+                                         static_cast<int>(parameterObject["position"].asInteger()));
   result["added"] = list.Size();
   result["unresolved"] = unresolved;
   return OK;
 }
 
-JSONRPC_STATUS CPlaylistOperations::SetShuffle(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CPlaylistOperations::SetShuffle(const CVariant& parameterObject, CVariant& result)
 {
   const PublishedPlayList* playList = FindPublished(parameterObject);
   if (!playList)
@@ -318,7 +318,7 @@ JSONRPC_STATUS CPlaylistOperations::SetShuffle(const CVariant &parameterObject, 
   return ShuffleSlideshow(shuffle, result);
 }
 
-JSONRPC_STATUS CPlaylistOperations::SetRepeat(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CPlaylistOperations::SetRepeat(const CVariant& parameterObject, CVariant& result)
 {
   const PublishedPlayList* playList = FindPublished(parameterObject);
   if (!playList)
@@ -351,7 +351,8 @@ JSONRPC_STATUS CPlaylistOperations::Clear(const CVariant& parameterObject, CVari
   else if (playList)
   {
     //! @todo Stop should be a delegator method to avoid GUI coupling! Same goes for other player controls.
-    CServiceBroker::GetAppMessenger()->PostMsg(TMSG_GUI_ACTION, WINDOW_SLIDESHOW, -1,
+    CServiceBroker::GetAppMessenger()->PostMsg(
+        TMSG_GUI_ACTION, WINDOW_SLIDESHOW, -1,
         TransferToMessenger(std::make_unique<CAction>(ACTION_STOP)));
     CServiceBroker::GetSlideShowDelegator().Reset();
   }

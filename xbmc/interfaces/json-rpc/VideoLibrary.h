@@ -37,8 +37,8 @@ enum class VideoKind
 };
 
 class CVideoLibrary : public CFileItemHandler
-  {
-  public:
+{
+public:
   //! Whether the library holds items of \p type
   static bool IsItemKind(KODI::MEDIA::TYPE type);
 
@@ -97,13 +97,13 @@ protected:
                              std::set<std::string, std::less<>>& updatedDetails);
 
 public:
-    /*! \brief Provided the JSON-RPC parameter object compute the VideoDbDetails mask
+  /*! \brief Provided the JSON-RPC parameter object compute the VideoDbDetails mask
     * \param parameterObject the JSON parameter mask
     * \return the mask value for the requested properties
     */
-    static int GetDetailsFromJsonParameters(const CVariant& parameterObject);
+  static int GetDetailsFromJsonParameters(const CVariant& parameterObject);
 
-  private:
+private:
   /*!
      \brief Lists the items of \p kind that \p listing selects
      \param parameterObject The caller's properties, limits, sort and filter, and the show and
@@ -128,13 +128,13 @@ public:
                                               CVariant& result);
 
   static int RequiresAdditionalDetails(KODI::MEDIA::TYPE mediaType,
-                                       const CVariant &parameterObject);
-    static JSONRPC_STATUS HandleItems(const char *idProperty,
-                                      CFileItemList &items,
-                                      const CVariant &parameterObject,
-                                      CVariant &result,
-                                      bool limit = true);
-    static JSONRPC_STATUS RemoveVideo(const CVariant &parameterObject);
+                                       const CVariant& parameterObject);
+  static JSONRPC_STATUS HandleItems(const char* idProperty,
+                                    CFileItemList& items,
+                                    const CVariant& parameterObject,
+                                    CVariant& result,
+                                    bool limit = true);
+  static JSONRPC_STATUS RemoveVideo(const CVariant& parameterObject);
 
   //! A deprecated refresh method: refreshes the item its kind's id member names
   static JSONRPC_STATUS RefreshById(const CVariant& parameterObject, CVariant& result);
@@ -148,17 +148,14 @@ public:
                                      const CVariant& parameterObject,
                                      CVariant& result);
 
-  static JSONRPC_STATUS ResolveRefreshItem(VideoKind kind,
-                                           int id,
-                                           const CVariant& target,
-                                           CFileItem& item,
-                                           CVariant& result);
-    static void UpdateVideoTagField(const CVariant& parameterObject,
-                                    const std::string& fieldName,
-                                    std::string_view detail,
-                                    std::vector<std::string>& fieldValue,
-                                    std::set<std::string, std::less<>>& updatedDetails);
-  };
+  static JSONRPC_STATUS ResolveRefreshItem(
+      VideoKind kind, int id, const CVariant& target, CFileItem& item, CVariant& result);
+  static void UpdateVideoTagField(const CVariant& parameterObject,
+                                  const std::string& fieldName,
+                                  std::string_view detail,
+                                  std::vector<std::string>& fieldValue,
+                                  std::set<std::string, std::less<>>& updatedDetails);
+};
 
 template<VideoKind Kind, Listing From>
 JSONRPC_STATUS CVideoLibrary::List(const CVariant& parameterObject, CVariant& result)

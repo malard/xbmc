@@ -36,9 +36,9 @@ enum class AudioKind
 };
 
 class CAudioLibrary : public CFileItemHandler
-  {
-  public:
-    static JSONRPC_STATUS GetProperties(const CVariant& parameterObject, CVariant& result);
+{
+public:
+  static JSONRPC_STATUS GetProperties(const CVariant& parameterObject, CVariant& result);
 
   //! Whether the library holds items of \p type
   static bool IsItemKind(KODI::MEDIA::TYPE type);
@@ -48,37 +48,36 @@ class CAudioLibrary : public CFileItemHandler
 
   //! A list method: the query over \p Kind with the listing \p From
   template<AudioKind Kind, Listing From = Listing::All>
-  static JSONRPC_STATUS List(const CVariant &parameterObject, CVariant &result);
-    static JSONRPC_STATUS GetItemProperties(const CVariant &parameterObject, CVariant &result);
-    static JSONRPC_STATUS SetItemProperties(const CVariant &parameterObject, CVariant &result);
-    static JSONRPC_STATUS GetGenres(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GetRoles(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GetSources(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GetAvailableArtTypes(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS GetAvailableArt(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS List(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetItemProperties(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS SetItemProperties(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetGenres(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetRoles(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetSources(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetAvailableArtTypes(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetAvailableArt(const CVariant& parameterObject, CVariant& result);
 
-    static JSONRPC_STATUS Scan(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS Export(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS Clean(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Scan(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Export(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS Clean(const CVariant& parameterObject, CVariant& result);
 
-    static bool FillFileItem(
-        const std::string& strFilename,
-        std::shared_ptr<CFileItem>& item,
-        const CVariant& parameterObject = CVariant(CVariant::VariantTypeArray));
-    static bool FillFileItemList(const CVariant &parameterObject, CFileItemList &list);
+  static bool FillFileItem(const std::string& strFilename,
+                           std::shared_ptr<CFileItem>& item,
+                           const CVariant& parameterObject = CVariant(CVariant::VariantTypeArray));
+  static bool FillFileItemList(const CVariant& parameterObject, CFileItemList& list);
 
-    static JSONRPC_STATUS GetAdditionalDetails(const CVariant &parameterObject, CFileItemList &items);
-    static JSONRPC_STATUS GetAdditionalArtistDetails(const CVariant& parameterObject,
-                                                     const CFileItemList& items,
-                                                     CMusicDatabase& musicdatabase);
-    static JSONRPC_STATUS GetAdditionalAlbumDetails(const CVariant& parameterObject,
-                                                    const CFileItemList& items,
-                                                    CMusicDatabase& musicdatabase);
-    static JSONRPC_STATUS GetAdditionalSongDetails(const CVariant& parameterObject,
+  static JSONRPC_STATUS GetAdditionalDetails(const CVariant& parameterObject, CFileItemList& items);
+  static JSONRPC_STATUS GetAdditionalArtistDetails(const CVariant& parameterObject,
                                                    const CFileItemList& items,
                                                    CMusicDatabase& musicdatabase);
-    static JSONRPC_STATUS RefreshArtist(const CVariant& parameterObject, CVariant& result);
-    static JSONRPC_STATUS RefreshAlbum(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS GetAdditionalAlbumDetails(const CVariant& parameterObject,
+                                                  const CFileItemList& items,
+                                                  CMusicDatabase& musicdatabase);
+  static JSONRPC_STATUS GetAdditionalSongDetails(const CVariant& parameterObject,
+                                                 const CFileItemList& items,
+                                                 CMusicDatabase& musicdatabase);
+  static JSONRPC_STATUS RefreshArtist(const CVariant& parameterObject, CVariant& result);
+  static JSONRPC_STATUS RefreshAlbum(const CVariant& parameterObject, CVariant& result);
   static JSONRPC_STATUS SetInfoProvider(const CVariant& parameterObject, CVariant& result);
 
 protected:
@@ -162,13 +161,15 @@ private:
   static void ApplyRoleFilter(const CVariant& parameterObject, CMusicDbUrl& url);
 
   static void FillAlbumItem(const CAlbum& album,
-                              const std::string& path,
-                              std::shared_ptr<CFileItem>& item);
-    static void FillItemArtistIDs(const std::vector<int>& artistids,
-                                  std::shared_ptr<CFileItem>& item);
+                            const std::string& path,
+                            std::shared_ptr<CFileItem>& item);
+  static void FillItemArtistIDs(const std::vector<int>& artistids,
+                                std::shared_ptr<CFileItem>& item);
 
-    static bool CheckForAdditionalProperties(const CVariant &properties, const std::set<std::string> &checkProperties, std::set<std::string> &foundProperties);
-  };
+  static bool CheckForAdditionalProperties(const CVariant& properties,
+                                           const std::set<std::string>& checkProperties,
+                                           std::set<std::string>& foundProperties);
+};
 
 template<AudioKind Kind, Listing From>
 JSONRPC_STATUS CAudioLibrary::List(const CVariant& parameterObject, CVariant& result)

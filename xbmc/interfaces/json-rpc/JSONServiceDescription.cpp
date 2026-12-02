@@ -333,7 +333,7 @@ JSONSchemaTypeDefinition::JSONSchemaTypeDefinition()
     additionalProperties(nullptr)
 { }
 
-bool JSONSchemaTypeDefinition::Parse(const CVariant &value)
+bool JSONSchemaTypeDefinition::Parse(const CVariant& value)
 {
   bool hasReference = false;
 
@@ -752,7 +752,8 @@ JSONRPC_STATUS JSONSchemaTypeDefinition::Check(const CVariant& value,
 
       if (status != OK)
       {
-        CLog::Log(LOGDEBUG, "JSONRPC: Value does not match extended type {} of type {}", base->ID, name);
+        CLog::Log(LOGDEBUG, "JSONRPC: Value does not match extended type {} of type {}", base->ID,
+                  name);
         errorMessage = StringUtils::Format("value does not match extended type {}", base->ID);
         errorData["message"] = errorMessage.c_str();
         return status;
@@ -988,7 +989,10 @@ JSONRPC_STATUS JSONSchemaTypeDefinition::Check(const CVariant& value,
   return OK;
 }
 
-void JSONSchemaTypeDefinition::Print(bool isGlobal, bool printDefault, bool printDescriptions, CVariant &output) const
+void JSONSchemaTypeDefinition::Print(bool isGlobal,
+                                     bool printDefault,
+                                     bool printDescriptions,
+                                     CVariant& output) const
 {
   bool typeReference = false;
 
@@ -1097,7 +1101,8 @@ void JSONSchemaTypeDefinition::Print(bool isGlobal, bool printDefault, bool prin
         JSONSchemaTypeDefinition::CJsonSchemaPropertiesMap::JSONSchemaPropertiesIterator propertiesIterator;
         for (propertiesIterator = properties.begin(); propertiesIterator != propertiesEnd; ++propertiesIterator)
         {
-          propertiesIterator->second->Print(false, true, printDescriptions, output["properties"][propertiesIterator->first]);
+          propertiesIterator->second->Print(false, true, printDescriptions,
+                                            output["properties"][propertiesIterator->first]);
           if (!propertiesIterator->second->optional)
             requiredProperties.append(propertiesIterator->second->name);
         }
@@ -1377,7 +1382,8 @@ JSONRPC_STATUS JsonRpcMethod::Check(const CVariant &requestParameters, ITranspor
 {
   if (transport != nullptr && (transport->GetCapabilities() & transportneed) == transportneed)
   {
-    if (client != nullptr && (client->GetPermissionFlags() & permission) == permission && (!notification || (permission & OPERATION_PERMISSION_NOTIFICATION) == permission))
+    if (client != nullptr && (client->GetPermissionFlags() & permission) == permission &&
+        (!notification || (permission & OPERATION_PERMISSION_NOTIFICATION) == permission))
     {
       methodCall = method;
 
@@ -1532,7 +1538,8 @@ bool CJSONServiceDescription::prepareDescription(std::string &description, CVari
     name = member->first;
 
   if (name.empty() ||
-     (!descriptionObject[name].isMember("type") && !descriptionObject[name].isMember("$ref") && !descriptionObject[name].isMember("allOf") && !descriptionObject[name].isMember("anyOf")))
+      (!descriptionObject[name].isMember("type") && !descriptionObject[name].isMember("$ref") &&
+       !descriptionObject[name].isMember("allOf") && !descriptionObject[name].isMember("anyOf")))
   {
     CLog::Log(LOGERROR, "JSONRPC: Invalid JSON Schema definition for \"{}\"", name);
     return false;
@@ -1945,7 +1952,8 @@ JSONRPC_STATUS CJSONServiceDescription::Print(CVariant &result, ITransportLayer 
 
       for (const auto& referencedType : referencedTypes)
       {
-        std::map<std::string, JSONSchemaTypeDefinitionPtr>::const_iterator typeIterator = m_types.find(referencedType);
+        std::map<std::string, JSONSchemaTypeDefinitionPtr>::const_iterator typeIterator =
+            m_types.find(referencedType);
         if (typeIterator != m_types.end())
           types[typeIterator->first] = typeIterator->second;
       }
@@ -2029,7 +2037,8 @@ JSONRPC_STATUS CJSONServiceDescription::Print(CVariant &result, ITransportLayer 
       currentMethod["params"].append(param);
     }
 
-    methodIterator->second.returns->Print(false, false, printDescriptions, currentMethod["returns"]);
+    methodIterator->second.returns->Print(false, false, printDescriptions,
+                                          currentMethod["returns"]);
 
     currentMethod["errors"] = CVariant(CVariant::VariantTypeArray);
     for (const auto* error : methodIterator->second.errors)
@@ -2088,7 +2097,7 @@ JSONSchemaTypeDefinitionPtr CJSONServiceDescription::GetType(const std::string &
   return iter->second;
 }
 
-bool CJSONServiceDescription::parseJSONSchemaType(const CVariant &value, JSONSchemaType &schemaType)
+bool CJSONServiceDescription::parseJSONSchemaType(const CVariant& value, JSONSchemaType& schemaType)
 {
   schemaType = AnyValue;
 

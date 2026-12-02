@@ -42,7 +42,8 @@ constexpr std::array<std::pair<int, const char*>, 4> LOG_LEVEL_NAMES{{
 }};
 } // unnamed namespace
 
-JSONRPC_STATUS CApplicationOperations::SetLogLevel(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CApplicationOperations::SetLogLevel(const CVariant& parameterObject,
+                                                   CVariant& result)
 {
   const CVariant& levelParam{parameterObject["level"]};
   const CVariant& componentsParam{parameterObject["components"]};

@@ -32,9 +32,9 @@ namespace JSONRPC
   {
   public:
     static JSONRPC_STATUS GetLevel(const CVariant& parameterObject, CVariant& result);
-  static JSONRPC_STATUS SetLevel(const CVariant& parameterObject, CVariant& result);
+    static JSONRPC_STATUS SetLevel(const CVariant& parameterObject, CVariant& result);
 
-  static JSONRPC_STATUS GetSections(const CVariant &parameterObject, CVariant &result);
+    static JSONRPC_STATUS GetSections(const CVariant& parameterObject, CVariant& result);
     static JSONRPC_STATUS GetCategories(const CVariant& parameterObject, CVariant& result);
     static JSONRPC_STATUS GetSettings(const CVariant& parameterObject, CVariant& result);
 

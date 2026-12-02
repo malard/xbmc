@@ -110,8 +110,8 @@ constexpr KindTraits KIND_TABLE[] = {
      "Video.Filter.Episodes",
      KODI::MEDIA::CONTENT::EPISODES,
      EPISODE_FILTERS},
-    {{VideoKind::MusicVideo, KODI::MEDIA::TYPE::MUSIC_VIDEO, "musicVideoId", "Video.Fields.MusicVideo",
-      "Video.Details.MusicVideo.Set"},
+    {{VideoKind::MusicVideo, KODI::MEDIA::TYPE::MUSIC_VIDEO, "musicVideoId",
+      "Video.Fields.MusicVideo", "Video.Details.MusicVideo.Set"},
      "Video.Filter.MusicVideos",
      KODI::MEDIA::CONTENT::MUSICVIDEOS,
      MUSICVIDEO_FILTERS},
@@ -198,7 +198,9 @@ JSONRPC_STATUS CVideoLibrary::GetItems(const CVariant& parameterObject, CVariant
 }
 
 JSONRPC_STATUS CVideoLibrary::Query(VideoKind kind,
-                                    Listing listing, const CVariant &parameterObject, CVariant &result)
+                                    Listing listing,
+                                    const CVariant& parameterObject,
+                                    CVariant& result)
 {
   const KindTraits& traits = KINDS.Of(kind);
 
@@ -278,7 +280,8 @@ JSONRPC_STATUS CVideoLibrary::Query(VideoKind kind,
   if (kind == VideoKind::Episode)
   {
     // a season, and the genre and actor filters, narrow one show's episodes
-    if (tvshowID <= 0 && (season > 0 || videoUrl.HasOption("genreid") || videoUrl.HasOption("genre") || videoUrl.HasOption("actor")))
+    if (tvshowID <= 0 && (season > 0 || videoUrl.HasOption("genreid") ||
+                          videoUrl.HasOption("genre") || videoUrl.HasOption("actor")))
       return InvalidParams;
 
     if (tvshowID > 0)
@@ -301,7 +304,7 @@ JSONRPC_STATUS CVideoLibrary::Query(VideoKind kind,
   return HandleItems(traits.id, items, parameterObject, result, false);
 }
 
-JSONRPC_STATUS CVideoLibrary::GetItemProperties(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CVideoLibrary::GetItemProperties(const CVariant& parameterObject, CVariant& result)
 {
   return GetItemPropertiesIn(KINDS, ReadItem, parameterObject, result);
 }
@@ -414,12 +417,11 @@ JSONRPC_STATUS CVideoLibrary::AddItem(const CVariant& parameterObject, CVariant&
   CFileItem added;
   added.GetVideoInfoTag()->m_iDbId = id;
   added.GetVideoInfoTag()->SetMediaType(traits->type);
-  CServiceBroker::GetAnnouncementManager()->Announce(
-      ANNOUNCEMENT::VideoLibraryEvent{ANNOUNCEMENT::EVENT::LIBRARY::Update{
-          .type = traits->type,
-          .id = id,
-          .item = std::make_shared<CFileItem>(added),
-          .added = true}});
+  CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::VideoLibraryEvent{
+      ANNOUNCEMENT::EVENT::LIBRARY::Update{.type = traits->type,
+                                           .id = id,
+                                           .item = std::make_shared<CFileItem>(added),
+                                           .added = true}});
   return OK;
 }
 
@@ -455,7 +457,8 @@ JSONRPC_STATUS CVideoLibrary::ReadItem(
     if (tvshowid <= 0)
       tvshowid = videodatabase.GetTvShowForEpisode(id);
 
-    item->SetPath(StringUtils::Format("{}{}/{}/{}", KODI::VIDEO::DB_PATH::TVSHOW_TITLES, tvshowid, infos.m_iSeason, id));
+    item->SetPath(StringUtils::Format("{}{}/{}/{}", KODI::VIDEO::DB_PATH::TVSHOW_TITLES, tvshowid,
+                                      infos.m_iSeason, id));
   }
 
   CVariant answer;
@@ -485,7 +488,8 @@ enum class Facet
 };
 
 //! The content a genre or tag listing of \p type reads, and the path of that listing
-std::optional<std::pair<VideoDbContentType, std::string>> FacetListing(KODI::MEDIA::TYPE type, Facet facet)
+std::optional<std::pair<VideoDbContentType, std::string>> FacetListing(KODI::MEDIA::TYPE type,
+                                                                       Facet facet)
 {
   const bool genres{facet == Facet::GENRES};
   switch (type)
@@ -545,7 +549,8 @@ JSONRPC_STATUS CVideoLibrary::GetTags(const CVariant& parameterObject, CVariant&
   return OK;
 }
 
-JSONRPC_STATUS CVideoLibrary::GetAvailableArtTypes(const CVariant& parameterObject, CVariant& result)
+JSONRPC_STATUS CVideoLibrary::GetAvailableArtTypes(const CVariant& parameterObject,
+                                                   CVariant& result)
 {
   return GetAvailableArtTypesIn(KINDS, parameterObject, result);
 }
@@ -555,7 +560,7 @@ JSONRPC_STATUS CVideoLibrary::GetAvailableArt(const CVariant& parameterObject, C
   return GetAvailableArtIn(KINDS, parameterObject, result);
 }
 
-JSONRPC_STATUS CVideoLibrary::Refresh(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CVideoLibrary::Refresh(const CVariant& parameterObject, CVariant& result)
 {
   const KindTraits* traits = KINDS.Named(parameterObject["item"]["kind"].asString());
   if (!traits)
@@ -699,7 +704,8 @@ JSONRPC_STATUS CVideoLibrary::SetSourceContent(const CVariant& parameterObject, 
   ADDON::ScraperPtr scraper;
   if (parsed.content != ADDON::ContentType::NONE)
   {
-    if (const JSONRPC_STATUS resolved = ResolveScraper(parsed.scraperId, parsed.content, parsed.scraperSettings, scraper, result);
+    if (const JSONRPC_STATUS resolved = ResolveScraper(parsed.scraperId, parsed.content,
+                                                       parsed.scraperSettings, scraper, result);
         resolved != OK)
     {
       return resolved;
@@ -864,7 +870,11 @@ int CVideoLibrary::GetDetailsFromJsonParameters(const CVariant& parameterObject)
   return details;
 }
 
-JSONRPC_STATUS CVideoLibrary::HandleItems(const char *idProperty, CFileItemList &items, const CVariant &parameterObject, CVariant &result, bool limit /* = true */)
+JSONRPC_STATUS CVideoLibrary::HandleItems(const char* idProperty,
+                                          CFileItemList& items,
+                                          const CVariant& parameterObject,
+                                          CVariant& result,
+                                          bool limit /* = true */)
 {
   int size = items.Size();
   if (!limit && items.HasProperty("total") && items.GetProperty("total").asInteger() > size)
@@ -920,11 +930,8 @@ JSONRPC_STATUS CVideoLibrary::RefreshVideo(VideoKind kind,
   return ACK;
 }
 
-JSONRPC_STATUS CVideoLibrary::ResolveRefreshItem(VideoKind kind,
-                                                 int id,
-                                                 const CVariant& target,
-                                                 CFileItem& item,
-                                                 CVariant& result)
+JSONRPC_STATUS CVideoLibrary::ResolveRefreshItem(
+    VideoKind kind, int id, const CVariant& target, CFileItem& item, CVariant& result)
 {
   CVideoInfoTag details;
   //! @todo API support for video version id
@@ -978,7 +985,8 @@ void CVideoLibrary::UpdateVideoTag(const CVariant& parameterObject,
     details.SetDuration(static_cast<int>(parameterObject["runtime"].asInteger()));
 
   std::vector<std::string> director(details.m_director);
-  UpdateVideoTagField(parameterObject, "director", UPDATED_DETAIL::DIRECTOR, director, updatedDetails);
+  UpdateVideoTagField(parameterObject, "director", UPDATED_DETAIL::DIRECTOR, director,
+                      updatedDetails);
   details.SetDirector(director);
 
   std::vector<std::string> studio(details.m_studio);
@@ -1007,7 +1015,8 @@ void CVideoLibrary::UpdateVideoTag(const CVariant& parameterObject,
   if (ParameterNotNull(parameterObject, "votes"))
   {
     details.SetVotes(StringUtils::ReturnDigits(parameterObject["votes"].asString()));
-    updatedDetails.insert(UPDATED_DETAIL::RATINGS); //Votes and ratings both need updates now, this will trigger those
+    updatedDetails.insert(
+        UPDATED_DETAIL::RATINGS); //Votes and ratings both need updates now, this will trigger those
   }
   if (ParameterNotNull(parameterObject, "ratings"))
   {
@@ -1109,7 +1118,8 @@ void CVideoLibrary::UpdateVideoTag(const CVariant& parameterObject,
   }
 
   std::vector<std::string> showLink(details.m_showLink);
-  UpdateVideoTagField(parameterObject, "showLink", UPDATED_DETAIL::SHOW_LINK, showLink, updatedDetails);
+  UpdateVideoTagField(parameterObject, "showLink", UPDATED_DETAIL::SHOW_LINK, showLink,
+                      updatedDetails);
   details.SetShowLink(showLink);
 
   std::vector<std::string> tags(details.m_tags);

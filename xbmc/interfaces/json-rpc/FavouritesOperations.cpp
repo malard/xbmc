@@ -97,7 +97,9 @@ JSONRPC_STATUS CFavouritesOperations::AddFavourite(const CVariant& parameterObje
   if (type.compare("unknown") == 0)
     return InvalidParams;
 
-  if ((type.compare("media") == 0 || type.compare("script") == 0 || type.compare("androidApp") == 0) && !ParameterNotNull(parameterObject, "path"))
+  if ((type.compare("media") == 0 || type.compare("script") == 0 ||
+       type.compare("androidApp") == 0) &&
+      !ParameterNotNull(parameterObject, "path"))
   {
     result["method"] = "Favourites.AddFavourite";
     result["stack"]["message"] = "Missing parameter";

@@ -22,30 +22,30 @@ namespace JSONRPC
     ~IJSONRPCAnnouncer() override = default;
 
   protected:
-  //! \return the notification for \p announcement, or nothing when clients do not receive it
-  static std::string AnnouncementToJSONRPC(const ANNOUNCEMENT::Announcement& announcement,
-                                           bool compactOutput);
+    //! \return the notification for \p announcement, or nothing when clients do not receive it
+    static std::string AnnouncementToJSONRPC(const ANNOUNCEMENT::Announcement& announcement,
+                                             bool compactOutput);
 
-  //! \return the notification, or nothing when the announcement is not one clients receive: one
-  //! the service description does not declare, other than an Other announcement
-  static std::string AnnouncementToJSONRPC(ANNOUNCEMENT::AnnouncementFlag flag,
+    //! \return the notification, or nothing when the announcement is not one clients receive: one
+    //! the service description does not declare, other than an Other announcement
+    static std::string AnnouncementToJSONRPC(ANNOUNCEMENT::AnnouncementFlag flag,
                                              const std::string& sender,
                                              const std::string& method,
                                              const CVariant& data,
                                              bool compactOutput);
 
-private:
-  /*!
+  private:
+    /*!
    \brief Sends a playback event that is only a change of speed or time as the player's
    OnPropertiesChanged, carrying what changed.
 
    The announcement keeps its name inside Kodi, where components react to it.
    */
-  static void AsPropertiesChanged(ANNOUNCEMENT::AnnouncementFlag flag,
-                                  std::string& method,
-                                  CVariant& data);
+    static void AsPropertiesChanged(ANNOUNCEMENT::AnnouncementFlag flag,
+                                    std::string& method,
+                                    CVariant& data);
 
-  /*!
+    /*!
    \brief Sends a library item's announcement as the item's own notification: an update as its
    OnItemAdded when it adds the item and otherwise as its OnItemPropertiesChanged, carrying the
    properties it names under the names GetItemProperties answers with, when it names any, and a
@@ -55,8 +55,8 @@ private:
 
    \return false for an announcement about no item of the library, which is not sent
    */
-  static bool AsItemNotification(ANNOUNCEMENT::AnnouncementFlag flag,
-                                 std::string& method,
-                                 CVariant& data);
-};
+    static bool AsItemNotification(ANNOUNCEMENT::AnnouncementFlag flag,
+                                   std::string& method,
+                                   CVariant& data);
+  };
 } // namespace JSONRPC

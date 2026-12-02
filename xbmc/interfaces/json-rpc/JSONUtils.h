@@ -56,33 +56,34 @@ namespace JSONRPC
    json rpc method calls.*/
   class CJSONUtils
   {
-protected:
-  //! Empty when the value is not an array.
-  static std::set<std::string> FieldNames(const CVariant & properties)
+  protected:
+    //! Empty when the value is not an array.
+    static std::set<std::string> FieldNames(const CVariant& properties)
     {
-    std::set<std::string> fields;
-    if (properties.isArray())
-    {
-      for (CVariant::const_iterator_array field = properties.begin_array();
-           field != properties.end_array(); ++field)
-        fields.insert(field->asString());
+      std::set<std::string> fields;
+      if (properties.isArray())
+      {
+        for (CVariant::const_iterator_array field = properties.begin_array();
+             field != properties.end_array(); ++field)
+          fields.insert(field->asString());
+      }
+
+      return fields;
     }
 
-    return fields;
-  }
+    static std::set<std::string> RequestedFields(const CVariant& parameterObject)
+    {
+      return FieldNames(parameterObject["properties"]);
+    }
 
-  static std::set<std::string> RequestedFields(const CVariant& parameterObject)
-  {
-    return FieldNames(parameterObject["properties"]);
-  }
-
-  static void HandleLimits(const CVariant &parameterObject, CVariant &result, int size, int &start, int &end)
+    static void HandleLimits(
+        const CVariant& parameterObject, CVariant& result, int size, int& start, int& end)
     {
       if (size < 0)
         size = 0;
 
       start = static_cast<int>(parameterObject["limits"]["start"].asInteger());
-      end   = static_cast<int>(parameterObject["limits"]["end"].asInteger());
+      end = static_cast<int>(parameterObject["limits"]["end"].asInteger());
       end = (end <= 0 || end > size) ? size : end;
       start = start > end ? end : start;
 
@@ -434,27 +435,27 @@ protected:
       return parameterObject.isMember(key) && !parameterObject[key].isNull();
     }
 
-  /*!
+    /*!
      \brief The answer to a library lookup
      \param target The id looked up, as the caller gave it, e.g. {"movieId": 3}
      */
-  static JSONRPC_STATUS StatusFor(CDatabase::GetResult lookup,
-                                  CVariant& result,
-                                  const CVariant& target)
-  {
-    switch (lookup)
+    static JSONRPC_STATUS StatusFor(CDatabase::GetResult lookup,
+                                    CVariant& result,
+                                    const CVariant& target)
     {
-      case CDatabase::GetResult::Ok:
-        return OK;
-      case CDatabase::GetResult::NotFound:
-        return Fail(result, NotFound, Reason::NoSuchItem, target);
-      case CDatabase::GetResult::Error:
-        break;
+      switch (lookup)
+      {
+        case CDatabase::GetResult::Ok:
+          return OK;
+        case CDatabase::GetResult::NotFound:
+          return Fail(result, NotFound, Reason::NoSuchItem, target);
+        case CDatabase::GetResult::Error:
+          break;
+      }
+      return InternalError;
     }
-    return InternalError;
-  }
 
-  /*!
+    /*!
      \brief Copies the values from the jsonStringArray to the stringArray.
      stringArray is cleared.
      \param jsonStringArray JSON object representing a string array
@@ -470,72 +471,72 @@ protected:
         stringArray.push_back(it->asString());
     }
 
-  //! Copies the caller's value for \p key into \p target, if the caller gave one
-  template<typename T>
-  static void CopyIfGiven(const CVariant& parameterObject, const std::string& key, T& target)
-  {
-    if (!ParameterNotNull(parameterObject, key))
-      return;
+    //! Copies the caller's value for \p key into \p target, if the caller gave one
+    template<typename T>
+    static void CopyIfGiven(const CVariant& parameterObject, const std::string& key, T& target)
+    {
+      if (!ParameterNotNull(parameterObject, key))
+        return;
 
-    const CVariant& value = parameterObject[key];
-    if constexpr (std::is_same_v<T, std::string>)
-      target = value.asString();
-    else if constexpr (std::is_same_v<T, std::vector<std::string>>)
-      CopyStringArray(value, target);
-    else if constexpr (std::is_same_v<T, bool>)
-      target = value.asBoolean();
-    else if constexpr (std::is_same_v<T, float>)
-      target = value.asFloat();
-    else if constexpr (std::is_same_v<T, int>)
-      target = static_cast<int>(value.asInteger());
-    else
-      static_assert(sizeof(T) == 0, "no conversion from a JSON value to this type");
-  }
+      const CVariant& value = parameterObject[key];
+      if constexpr (std::is_same_v<T, std::string>)
+        target = value.asString();
+      else if constexpr (std::is_same_v<T, std::vector<std::string>>)
+        CopyStringArray(value, target);
+      else if constexpr (std::is_same_v<T, bool>)
+        target = value.asBoolean();
+      else if constexpr (std::is_same_v<T, float>)
+        target = value.asFloat();
+      else if constexpr (std::is_same_v<T, int>)
+        target = static_cast<int>(value.asInteger());
+      else
+        static_assert(sizeof(T) == 0, "no conversion from a JSON value to this type");
+    }
 
-  static void SetFromDBDate(const CVariant& jsonDate, CDateTime& date);
+    static void SetFromDBDate(const CVariant& jsonDate, CDateTime& date);
 
     static void SetFromDBDateTime(const CVariant& jsonDate, CDateTime& date);
 
-  /*!
+    /*!
      \brief Applies a caller's art edit: a value replaces its art type, a null removes it
      \param removed gains each art type the edit removed
      \return whether the edit gave any art type a value
      */
-  static bool EditArtwork(const CVariant& art,
-                          KODI::ART::Artwork& artwork,
-                          std::set<std::string, std::less<>>& removed);
+    static bool EditArtwork(const CVariant& art,
+                            KODI::ART::Artwork& artwork,
+                            std::set<std::string, std::less<>>& removed);
 
-  /*!
+    /*!
      \brief The enabled scraper \p scraperId names for \p content, with \p settings applied
      \param settings the caller's settings XML, empty for the scraper's defaults
      \return NotFound for no such enabled add-on; InvalidParams for an add-on that is not a
      scraper for \p content, or for settings the scraper rejects
      */
-  static JSONRPC_STATUS ResolveScraper(const std::string& scraperId,
-                                       ADDON::ContentType content,
-                                       const std::string& settings,
-                                       std::shared_ptr<ADDON::CScraper>& scraper,
-                                       CVariant& result);
+    static JSONRPC_STATUS ResolveScraper(const std::string& scraperId,
+                                         ADDON::ContentType content,
+                                         const std::string& settings,
+                                         std::shared_ptr<ADDON::CScraper>& scraper,
+                                         CVariant& result);
   };
 
-/*!
+  /*!
    \brief Answers a GetProperties call, reading each property the caller names with \p getValue
    \return OK, or the first status other than OK that \p getValue answers
    */
-template<typename Getter>
-JSONRPC_STATUS GetNamedProperties(const CVariant& parameterObject,
-                                  CVariant& result,
-                                  const Getter& getValue)
-{
-  CVariant properties(CVariant::VariantTypeObject);
-  const CVariant& names = parameterObject["properties"];
-  for (auto name = names.begin_array(); name != names.end_array(); ++name)
+  template<typename Getter>
+  JSONRPC_STATUS GetNamedProperties(const CVariant& parameterObject,
+                                    CVariant& result,
+                                    const Getter& getValue)
   {
-    const std::string property = name->asString();
-    if (const JSONRPC_STATUS status = getValue(property, properties[property]); status != OK)
-      return status;
+    CVariant properties(CVariant::VariantTypeObject);
+    const CVariant& names = parameterObject["properties"];
+    for (auto name = names.begin_array(); name != names.end_array(); ++name)
+    {
+      const std::string property = name->asString();
+      if (const JSONRPC_STATUS status = getValue(property, properties[property]); status != OK)
+        return status;
+    }
+    result = std::move(properties);
+    return OK;
   }
-  result = std::move(properties);
-  return OK;
-}
 } // namespace JSONRPC

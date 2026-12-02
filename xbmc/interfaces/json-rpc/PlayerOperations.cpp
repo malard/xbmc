@@ -353,7 +353,7 @@ JSONRPC_STATUS CPlayerOperations::GetItem(const CVariant& parameterObject, CVari
   return OK;
 }
 
-JSONRPC_STATUS CPlayerOperations::SetProperties(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CPlayerOperations::SetProperties(const CVariant& parameterObject, CVariant& result)
 {
   const CVariant& properties = parameterObject["properties"];
   const auto volume = VolumeHandling();
@@ -436,7 +436,8 @@ JSONRPC_STATUS CPlayerOperations::PlayPause(const CVariant& parameterObject, CVa
                            {
                              CSlideShowDelegator& slideShow =
                                  CServiceBroker::GetSlideShowDelegator();
-                             if (slideShow.IsPlaying() && (parameterObject["play"].isString() ||
+                             if (slideShow.IsPlaying() &&
+                                 (parameterObject["play"].isString() ||
                                   (parameterObject["play"].isBoolean() &&
                                    parameterObject["play"].asBoolean() == slideShow.IsPaused())))
                                SendSlideshowAction(ACTION_PAUSE);
@@ -467,9 +468,9 @@ JSONRPC_STATUS CPlayerOperations::Stop(const CVariant& parameterObject, CVariant
                                                  : CApplication::PlaybackWindow::Visualisation));
             return ACK;
 
-    case Picture:
-      SendSlideshowAction(ACTION_STOP);
-      return ACK;
+          case Picture:
+            SendSlideshowAction(ACTION_STOP);
+            return ACK;
 
           case None:
           default:
@@ -760,22 +761,22 @@ JSONRPC_STATUS CPlayerOperations::Move(const CVariant& parameterObject, CVariant
             else
               return InvalidParams;
 
-      return ACK;
+            return ACK;
 
-    case Video:
-    case Audio:
-      if (direction == "left" || direction == "up")
-        CServiceBroker::GetAppMessenger()->SendMsg(
-            TMSG_GUI_ACTION, WINDOW_INVALID, -1,
-            TransferToMessenger(std::make_unique<CAction>(ACTION_PREV_ITEM)));
-      else if (direction == "right" || direction == "down")
-        CServiceBroker::GetAppMessenger()->SendMsg(
-            TMSG_GUI_ACTION, WINDOW_INVALID, -1,
-            TransferToMessenger(std::make_unique<CAction>(ACTION_NEXT_ITEM)));
-      else
-        return InvalidParams;
+          case Video:
+          case Audio:
+            if (direction == "left" || direction == "up")
+              CServiceBroker::GetAppMessenger()->SendMsg(
+                  TMSG_GUI_ACTION, WINDOW_INVALID, -1,
+                  TransferToMessenger(std::make_unique<CAction>(ACTION_PREV_ITEM)));
+            else if (direction == "right" || direction == "down")
+              CServiceBroker::GetAppMessenger()->SendMsg(
+                  TMSG_GUI_ACTION, WINDOW_INVALID, -1,
+                  TransferToMessenger(std::make_unique<CAction>(ACTION_NEXT_ITEM)));
+            else
+              return InvalidParams;
 
-      return ACK;
+            return ACK;
 
           case None:
           default:
@@ -923,7 +924,7 @@ JSONRPC_STATUS CPlayerOperations::SetViewMode(const CVariant& parameterObject, C
   return jsonStatus;
 }
 
-JSONRPC_STATUS CPlayerOperations::SetGeometry(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CPlayerOperations::SetGeometry(const CVariant& parameterObject, CVariant& result)
 {
   const auto contentGeometry = ContentGeometryComponent();
   if (!contentGeometry)
@@ -1404,10 +1405,10 @@ JSONRPC_STATUS CPlayerOperations::GoTo(const CVariant& parameterObject, CVariant
               return Fail(result, FailedToExecute, Reason::NotApplicable);
             break;
 
-    case None:
-    default:
-      return FailedToExecute;
-  }
+          case None:
+          default:
+            return FailedToExecute;
+        }
 
         return ACK;
       });
@@ -1415,8 +1416,9 @@ JSONRPC_STATUS CPlayerOperations::GoTo(const CVariant& parameterObject, CVariant
 
 JSONRPC_STATUS CPlayerOperations::SetPartymode(const CVariant& parameterObject, CVariant& result)
 {
-  return ForEachOnList(parameterObject, result,
-      [&](PlayerType player)-> JSONRPC_STATUS
+  return ForEachOnList(
+      parameterObject, result,
+      [&](PlayerType player) -> JSONRPC_STATUS
       {
         switch (player)
         {
@@ -1684,9 +1686,8 @@ JSONRPC_STATUS CPlayerOperations::ForEachOnList(
       {
         const std::optional<PLAYLIST::Type> playList =
             GetPlayList(player, parameterObject["playlist"]);
-        failure["target"] =
-            Target("playlist", playList ? std::string{PLAYLIST::NameOf(*playList)}
-                                        : std::string{PLAYLIST::PICTURE_NAME});
+        failure["target"] = Target("playlist", playList ? std::string{PLAYLIST::NameOf(*playList)}
+                                                        : std::string{PLAYLIST::PICTURE_NAME});
       }
     }
     result = std::move(answered);
@@ -1712,10 +1713,13 @@ std::optional<PLAYLIST::Type> CPlayerOperations::GetPlayList(PlayerType player,
     return type;
 
   return CServiceBroker::GetPlayLists()->GetPlayingType().value_or(
-      player == Audio ? PLAYLIST::Audio: PLAYLIST::Video);
+      player == Audio ? PLAYLIST::Audio : PLAYLIST::Video);
 }
 
-JSONRPC_STATUS CPlayerOperations::StartSlideshow(const std::string& path, bool recursive, bool random, const std::string &firstPicturePath /* = "" */)
+JSONRPC_STATUS CPlayerOperations::StartSlideshow(const std::string& path,
+                                                 bool recursive,
+                                                 bool random,
+                                                 const std::string& firstPicturePath /* = "" */)
 {
   int flags = 0;
   if (recursive)
@@ -1781,8 +1785,8 @@ JSONRPC_STATUS CPlayerOperations::GetOutputValue(const std::string& property, CV
 }
 
 JSONRPC_STATUS CPlayerOperations::GetPropertyValue(PlayerType player,
-                                                   const std::string &property,
-                                                   CVariant &result,
+                                                   const std::string& property,
+                                                   CVariant& result,
                                                    const CVariant& named /* = CVariant() */)
 {
   using PlayList = std::optional<PLAYLIST::Type>;
@@ -1876,9 +1880,7 @@ JSONRPC_STATUS CPlayerOperations::GetPropertyValue(PlayerType player,
          return g_application.GetCachePercentage();
        }},
       {"playlist", [](PlayerType, const PlayList& playList) -> Value
-       {
-         return std::string{playList ? PLAYLIST::NameOf(*playList) : PLAYLIST::PICTURE_NAME};
-       }},
+       { return std::string{playList ? PLAYLIST::NameOf(*playList) : PLAYLIST::PICTURE_NAME}; }},
       {"position", position},
       {"displayOrder",
        [](PlayerType player, const PlayList& playList) -> Value
@@ -1903,7 +1905,7 @@ JSONRPC_STATUS CPlayerOperations::GetPropertyValue(PlayerType player,
        [](PlayerType player, const PlayList&) -> Value
        {
          const auto appPlayer = AppPlayer();
-        if (player == Picture || !appPlayer->HasPlayer())
+         if (player == Picture || !appPlayer->HasPlayer())
            return CVariant{};
          const int index = appPlayer->GetAudioStream();
          if (index < 0)
@@ -1926,9 +1928,9 @@ JSONRPC_STATUS CPlayerOperations::GetPropertyValue(PlayerType player,
        {
          if (player != Video)
            return CVariant{};
-        const auto appPlayer = AppPlayer();
-      const int index = appPlayer->GetVideoStream();
-      if (index < 0)
+         const auto appPlayer = AppPlayer();
+         const int index = appPlayer->GetVideoStream();
+         if (index < 0)
            return CVariant{};
          VideoStreamInfo info;
          appPlayer->GetVideoStreamInfo(index, info);
@@ -1948,7 +1950,7 @@ JSONRPC_STATUS CPlayerOperations::GetPropertyValue(PlayerType player,
        [](PlayerType player, const PlayList&) -> Value
        {
          const auto appPlayer = AppPlayer();
-      if (player != Video || !appPlayer->HasPlayer())
+         if (player != Video || !appPlayer->HasPlayer())
            return CVariant{};
          const int index = appPlayer->GetSubtitle();
          if (index < 0)

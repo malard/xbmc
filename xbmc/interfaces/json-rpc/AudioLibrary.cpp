@@ -198,8 +198,10 @@ JSONRPC_STATUS CAudioLibrary::GetItems(const CVariant& parameterObject, CVariant
   return GetItemsIn(KINDS, CheckForKind, Query, parameterObject, result);
 }
 
-JSONRPC_STATUS CAudioLibrary::Query(
-    AudioKind kind, Listing listing, const CVariant& parameterObject, CVariant& result)
+JSONRPC_STATUS CAudioLibrary::Query(AudioKind kind,
+                                    Listing listing,
+                                    const CVariant& parameterObject,
+                                    CVariant& result)
 {
   const KindTraits& traits = KINDS.Of(kind);
 
@@ -376,7 +378,7 @@ void CAudioLibrary::FillListArt(CVariant& list,
   }
 }
 
-JSONRPC_STATUS CAudioLibrary::GetItemProperties(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CAudioLibrary::GetItemProperties(const CVariant& parameterObject, CVariant& result)
 {
   return GetItemPropertiesIn(KINDS, ReadItem, parameterObject, result);
 }
@@ -566,8 +568,10 @@ JSONRPC_STATUS CAudioLibrary::GetAvailableArt(const CVariant& parameterObject, C
   return GetAvailableArtIn(KINDS, parameterObject, result);
 }
 
-JSONRPC_STATUS CAudioLibrary::SetArtistDetails(int id, const CVariant & properties,
-                                               CMusicDatabase& musicdatabase, CVariant &result)
+JSONRPC_STATUS CAudioLibrary::SetArtistDetails(int id,
+                                               const CVariant& properties,
+                                               CMusicDatabase& musicdatabase,
+                                               CVariant& result)
 {
   CArtist artist;
   if (const JSONRPC_STATUS status = StatusFor(musicdatabase.TryGetArtist(id, artist), result,
@@ -628,8 +632,10 @@ JSONRPC_STATUS CAudioLibrary::SetArtistDetails(int id, const CVariant & properti
   return OK;
 }
 
-JSONRPC_STATUS CAudioLibrary::SetAlbumDetails(int id, const CVariant & properties,
-                                              CMusicDatabase& musicdatabase, CVariant &result)
+JSONRPC_STATUS CAudioLibrary::SetAlbumDetails(int id,
+                                              const CVariant& properties,
+                                              CMusicDatabase& musicdatabase,
+                                              CVariant& result)
 {
   CAlbum album;
   // Get current album details, but not songs as we do not want to update them here
@@ -700,8 +706,10 @@ JSONRPC_STATUS CAudioLibrary::SetAlbumDetails(int id, const CVariant & propertie
   return OK;
 }
 
-JSONRPC_STATUS CAudioLibrary::SetSongDetails(int id, const CVariant & properties,
-                                             CMusicDatabase& musicdatabase, CVariant &result)
+JSONRPC_STATUS CAudioLibrary::SetSongDetails(int id,
+                                             const CVariant& properties,
+                                             CMusicDatabase& musicdatabase,
+                                             CVariant& result)
 {
   CSong song;
   if (const JSONRPC_STATUS status = StatusFor(musicdatabase.TryGetSong(id, song), result,
@@ -737,8 +745,8 @@ JSONRPC_STATUS CAudioLibrary::SetSongDetails(int id, const CVariant & properties
   CopyIfGiven(properties, "userRating", song.userrating);
   CopyIfGiven(properties, "votes", song.votes);
   if (ParameterNotNull(properties, "track"))
-    song.iTrack = (song.iTrack & 0xffff0000) |
-                  (static_cast<int>(properties["track"].asInteger()) & 0xffff);
+    song.iTrack =
+        (song.iTrack & 0xffff0000) | (static_cast<int>(properties["track"].asInteger()) & 0xffff);
   if (ParameterNotNull(properties, "disc"))
     song.iTrack = (song.iTrack & 0xffff) | (static_cast<int>(properties["disc"].asInteger()) << 16);
   CopyIfGiven(properties, "duration", song.iDuration);
@@ -918,10 +926,10 @@ bool CAudioLibrary::FillFileItemList(const CVariant &parameterObject, CFileItemL
     // we sort by album (and implicitly by track number)
     if (artistID != -1)
       resolved.Sort(SortBy::ALBUM, SortOrder::ASCENDING,
-                CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
-                    CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING)
-                    ? SortAttributeIgnoreArticle
-                    : SortAttributeNone);
+                    CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
+                        CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING)
+                        ? SortAttributeIgnoreArticle
+                        : SortAttributeNone);
     // If we retrieve the list of songs by "genreId"
     // we sort by artist (and implicitly by album and track number)
     else if (genreID != -1)

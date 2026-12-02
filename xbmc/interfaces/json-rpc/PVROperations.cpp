@@ -595,7 +595,8 @@ JSONRPC_STATUS CPVROperations::DeleteTimer(const CVariant& parameterObject, CVar
       status != OK)
     return status;
 
-  if (CServiceBroker::GetPVRManager().Timers()->DeleteTimer(timer, timer->IsRecording(), false) == TimerOperationResult::OK)
+  if (CServiceBroker::GetPVRManager().Timers()->DeleteTimer(timer, timer->IsRecording(), false) ==
+      TimerOperationResult::OK)
     return ACK;
 
   return Fail(result, FailedToExecute, Reason::BackendRefused);

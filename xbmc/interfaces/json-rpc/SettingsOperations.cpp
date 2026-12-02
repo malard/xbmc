@@ -348,7 +348,8 @@ bool IsListedOption(const std::shared_ptr<CSettingString>& setting, const std::s
 }
 } // namespace
 
-JSONRPC_STATUS CSettingsOperations::SetSettingValue(const CVariant &parameterObject, CVariant &result)
+JSONRPC_STATUS CSettingsOperations::SetSettingValue(const CVariant& parameterObject,
+                                                    CVariant& result)
 {
   const std::string settingId = parameterObject["setting"].asString();
   CVariant value = parameterObject["value"];
@@ -371,51 +372,51 @@ JSONRPC_STATUS CSettingsOperations::SetSettingValue(const CVariant &parameterObj
     if (!value.isBoolean())
       return InvalidParams;
 
-      changed = std::static_pointer_cast<CSettingBool>(setting)->SetValue(value.asBoolean());
+    changed = std::static_pointer_cast<CSettingBool>(setting)->SetValue(value.asBoolean());
     break;
 
   case SettingType::Integer:
-    {
-      if (!value.isInteger() && !value.isUnsignedInteger())
-        return InvalidParams;
+  {
+    if (!value.isInteger() && !value.isUnsignedInteger())
+      return InvalidParams;
 
-      const auto intSetting = std::static_pointer_cast<CSettingInt>(setting);
-      const int intValue = static_cast<int>(value.asInteger());
-      if (!intSetting->CheckValidity(intValue) || !IsListedOption(intSetting, intValue))
-        return InvalidParams;
+    const auto intSetting = std::static_pointer_cast<CSettingInt>(setting);
+    const int intValue = static_cast<int>(value.asInteger());
+    if (!intSetting->CheckValidity(intValue) || !IsListedOption(intSetting, intValue))
+      return InvalidParams;
 
-      changed = intSetting->SetValue(intValue);
-      break;
-    }
+    changed = intSetting->SetValue(intValue);
+    break;
+  }
 
-    case SettingType::Number:
-    {
-      if (!value.isDouble())
-        return InvalidParams;
+  case SettingType::Number:
+  {
+    if (!value.isDouble())
+      return InvalidParams;
 
-      const auto numberSetting = std::static_pointer_cast<CSettingNumber>(setting);
-      if (!numberSetting->CheckValidity(value.asDouble()))
-        return InvalidParams;
+    const auto numberSetting = std::static_pointer_cast<CSettingNumber>(setting);
+    if (!numberSetting->CheckValidity(value.asDouble()))
+      return InvalidParams;
 
-      changed = numberSetting->SetValue(value.asDouble());
-      break;
-    }
+    changed = numberSetting->SetValue(value.asDouble());
+    break;
+  }
 
-    case SettingType::String:
-    {
-      if (!value.isString())
-        return InvalidParams;
+  case SettingType::String:
+  {
+    if (!value.isString())
+      return InvalidParams;
 
-      const auto stringSetting = std::static_pointer_cast<CSettingString>(setting);
-      if (!stringSetting->CheckValidity(value.asString()) ||
-          !IsListedOption(stringSetting, value.asString()))
-        return InvalidParams;
+    const auto stringSetting = std::static_pointer_cast<CSettingString>(setting);
+    if (!stringSetting->CheckValidity(value.asString()) ||
+        !IsListedOption(stringSetting, value.asString()))
+      return InvalidParams;
 
-      changed = stringSetting->SetValue(value.asString());
-      break;
-    }
+    changed = stringSetting->SetValue(value.asString());
+    break;
+  }
 
-    case SettingType::List:
+  case SettingType::List:
   {
     if (!value.isArray())
       return InvalidParams;
@@ -424,7 +425,7 @@ JSONRPC_STATUS CSettingsOperations::SetSettingValue(const CVariant &parameterObj
     for (CVariant::const_iterator_array itValue = value.begin_array(); itValue != value.end_array(); ++itValue)
       values.push_back(*itValue);
 
-      changed = CServiceBroker::GetSettingsComponent()->GetSettings()->SetList(settingId, values);
+    changed = CServiceBroker::GetSettingsComponent()->GetSettings()->SetList(settingId, values);
     break;
   }
 
@@ -655,8 +656,8 @@ void CSettingsOperations::SerializeSettingInt(const std::shared_ptr<const CSetti
   else
   {
     obj["minimum"] = setting->GetMinimum();
-      obj["step"] = setting->GetStep();
-      obj["maximum"] = setting->GetMaximum();
+    obj["step"] = setting->GetStep();
+    obj["maximum"] = setting->GetMaximum();
   }
 
   // read after the options, whose update can change the value
@@ -699,7 +700,8 @@ void CSettingsOperations::SerializeSettingString(
   else if (format == "addon")
   {
     obj["type"] = "addon";
-    obj["addonType"] = ADDON::CAddonInfo::TranslateType(std::static_pointer_cast<const CSettingAddon>(setting)->GetAddonType());
+    obj["addonType"] = ADDON::CAddonInfo::TranslateType(
+        std::static_pointer_cast<const CSettingAddon>(setting)->GetAddonType());
   }
   else if (format == "date" || format == "time")
     obj["type"] = format;

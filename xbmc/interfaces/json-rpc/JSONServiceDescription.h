@@ -36,9 +36,9 @@ namespace JSONRPC
   public:
     JSONSchemaTypeDefinition();
 
-    bool Parse(const CVariant &value);
+    bool Parse(const CVariant& value);
     JSONRPC_STATUS Check(const CVariant& value, CVariant& outputValue, CVariant& errorData) const;
-    void Print(bool isGlobal, bool printDefault, bool printDescriptions, CVariant &output) const;
+    void Print(bool isGlobal, bool printDefault, bool printDescriptions, CVariant& output) const;
     void ResolveReference();
 
     std::string missingReference;
@@ -68,12 +68,12 @@ namespace JSONRPC
      */
     bool referencedTypeSet = false;
 
-  /*!
+    /*!
      \brief False only while AddType has the type registered ahead of parsing it
      */
-  bool parsed = true;
+    bool parsed = true;
 
-  /*!
+    /*!
      \brief Array of reference types
      which are extended by this type.
      */
@@ -84,10 +84,10 @@ namespace JSONRPC
      */
     std::string description;
 
-  /*!
+    /*!
      \brief Valid on any schema, so a single property of a type can carry it
      */
-  bool deprecated = false;
+    bool deprecated = false;
 
     /*!
      \brief JSON schema type of the parameter's value
@@ -100,11 +100,11 @@ namespace JSONRPC
      */
     std::vector<JSONSchemaTypeDefinitionPtr> unionTypes;
 
-  /*!
+    /*!
      \brief Set by whatever contains the schema: an object's "required" array, a method
      parameter's "required" flag, or a union; never by the schema itself
      */
-  bool optional = true;
+    bool optional = true;
 
     /*!
      \brief Default value of the parameter
@@ -139,10 +139,10 @@ namespace JSONRPC
      */
     std::vector<CVariant> enums;
 
-  /*!
+    /*!
      \brief Schema every value in an array must match
      */
-  JSONSchemaTypeDefinitionPtr items;
+    JSONSchemaTypeDefinitionPtr items;
 
     /*!
      \brief Minimum amount of items in the array
@@ -240,11 +240,11 @@ namespace JSONRPC
      \brief Description of the method
      */
     std::string description;
-  /*!
+    /*!
      \brief Whether the method still works but should no longer be called
      */
-  bool deprecated = false;
-  /*!
+    bool deprecated = false;
+    /*!
      \brief List of accepted parameters
      */
     std::vector<JSONSchemaTypeDefinitionPtr> parameters;
@@ -252,21 +252,21 @@ namespace JSONRPC
      \brief Definition of the return value
      */
     JSONSchemaTypeDefinitionPtr returns;
-  /*!
+    /*!
      \brief Errors this method can return, beyond those any request can receive
      */
-  std::vector<const JsonRpcStatusDescription*> errors;
-  /*!
+    std::vector<const JsonRpcStatusDescription*> errors;
+    /*!
      \brief Reasons this method can fail for, under the error each comes with
      */
-  std::vector<
-      std::pair<const JsonRpcStatusDescription*, std::vector<const JsonRpcReasonDescription*>>>
-      reasons;
+    std::vector<
+        std::pair<const JsonRpcStatusDescription*, std::vector<const JsonRpcReasonDescription*>>>
+        reasons;
 
-private:
-  bool parseErrors(const CVariant& value);
-  bool parseReasons(const CVariant& value);
-  bool parseParameter(const CVariant& value, const JSONSchemaTypeDefinitionPtr& parameter);
+  private:
+    bool parseErrors(const CVariant& value);
+    bool parseReasons(const CVariant& value);
+    bool parseParameter(const CVariant& value, const JSONSchemaTypeDefinitionPtr& parameter);
     bool parseReturn(const CVariant &value);
     static JSONRPC_STATUS checkParameter(const CVariant& requestParameters,
                                          const JSONSchemaTypeDefinitionPtr& type,
@@ -395,10 +395,10 @@ private:
     static bool prepareDescription(std::string &description, CVariant &descriptionObject, std::string &name);
     static bool addMethod(const std::string &jsonMethod, MethodCall method);
     static void parseHeader(const CVariant &descriptionObject);
-    static bool parseJSONSchemaType(const CVariant &value, JSONSchemaType &schemaType);
+    static bool parseJSONSchemaType(const CVariant& value, JSONSchemaType& schemaType);
     static void addReferenceTypeDefinition(const JSONSchemaTypeDefinitionPtr& typeDefinition);
     static void removeReferenceTypeDefinition(const std::string& typeID);
-  static void replayIncompleteDefinitions(const std::string &typeID);
+    static void replayIncompleteDefinitions(const std::string& typeID);
 
     static void getReferencedTypes(const JSONSchemaTypeDefinitionPtr& type,
                                    std::vector<std::string>& referencedTypes);
@@ -439,7 +439,7 @@ private:
     } IncompleteSchemaDefinition;
 
     typedef std::map<std::string, std::vector<IncompleteSchemaDefinition>>
-      IncompleteSchemaDefinitionMap;
+        IncompleteSchemaDefinitionMap;
     static IncompleteSchemaDefinitionMap m_incompleteDefinitions;
   };
 } // namespace JSONRPC

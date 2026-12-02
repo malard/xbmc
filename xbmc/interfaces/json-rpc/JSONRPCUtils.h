@@ -79,7 +79,8 @@ inline constexpr std::array<JsonRpcStatusDescription, 10> JSONRPC_STATUS_DESCRIP
      "The request parsed as JSON but is not a well-formed JSON-RPC 2.0 request object.", false},
     {MethodNotFound, "MethodNotFound", "Method not found.",
      "The requested method does not exist, the client lacks the permission to see it, or it is "
-     "not available over the transport the request arrived on.", false},
+     "not available over the transport the request arrived on.",
+     false},
     {InvalidParams, "InvalidParams", "Invalid params.",
      "The given parameters do not validate against the schema of the method. The \"data\" member "
      "names the offending parameter and the constraint it failed.",
@@ -97,7 +98,8 @@ inline constexpr std::array<JsonRpcStatusDescription, 10> JSONRPC_STATUS_DESCRIP
      "The requested item exists but cannot be provided at the moment.", false},
     {AccessDenied, "AccessDenied", "Access denied.",
      "What was asked for is locked on this installation: a path outside every source shared for "
-     "remote access, or a setting level the profile's settings lock keeps.", false},
+     "remote access, or a setting level the profile's settings lock keeps.",
+     false},
 }};
 
 /*!
