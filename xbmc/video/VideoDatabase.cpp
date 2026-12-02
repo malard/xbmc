@@ -9511,8 +9511,6 @@ bool CVideoDatabase::GetMoviesByWhere(
               itemUrl.AddOption("assetType", static_cast<int>(VideoAssetType::VERSION));
               //! @todo reset hasvideoversions/hasvideoextras or not? have to let the implementation
               //! mature to decide.
-              //item->GetVideoInfoTag()->SetHasVideoVersions(false);
-              //item->GetVideoInfoTag()->SetHasVideoExtras(false);
             }
             else if (!flattenVersions && (movie.HasVideoVersions() || movie.HasVideoExtras()))
             {

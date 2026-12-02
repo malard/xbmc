@@ -7,7 +7,7 @@ The guide covers cross-compiling Kodi's dependencies and the application itself 
 
 Installing the Tizen SDK, pairing a TV and creating the Samsung signing certificates are one-time steps documented separately in **[README.Tizen.md](README.Tizen.md)**. Binary add-ons are out of scope; they are not built for WASM.
 
-This guide targets **Emscripten SDK 6.0.13**. The host setup instructions have been tested only on **macOS**; other host operating systems are currently unverified.
+This guide targets **Emscripten SDK 7.0.1**. The host setup instructions have been tested only on **macOS**; other host operating systems are currently unverified.
 
 ## Table of Contents
 1. **[Document conventions](#1-document-conventions)**
@@ -66,7 +66,7 @@ Several different strategies are used to draw your attention to certain pieces o
 ## 2. Prerequisites
 * **macOS** with **Xcode Command Line Tools** installed.
 * **[Homebrew](https://brew.sh/)** (or **[MacPorts](https://www.macports.org/)**) to install the host build tools: **[Git](https://git-scm.com/)**, **[CMake](https://cmake.org/)** (3.20 or newer), **[Python 3](https://www.python.org/)**, `autoconf`, `automake`, `libtool`, `pkg-config`, `gperf` and GNU `make`.
-* The **[Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html)** at version **6.0.13** (see **[2.1. Install the Emscripten SDK](#21-install-the-emscripten-sdk)**).
+* The **[Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html)** at version **7.0.1** (see **[2.1. Install the Emscripten SDK](#21-install-the-emscripten-sdk)**).
 
 Install Xcode Command Line Tools and the remaining host tools:
 ```
@@ -80,17 +80,17 @@ brew install emscripten
 ```
 
 > [!NOTE]
-> Check the version shipped by Homebrew with `brew info emscripten`. To use the documented version **6.0.13** exactly, install it with emsdk as shown below.
+> Check the version shipped by Homebrew with `brew info emscripten`. To use the documented version **7.0.1** exactly, install it with emsdk as shown below.
 
 > [!NOTE]
 > The Tizen sockets backend needs Emscripten **6.0.10** or later, whose `freeaddrinfo()` frees every result; see **[docs/wasm/SOCKETS.md](wasm/SOCKETS.md)**. CMake warns about older versions.
 
-**Alternatively**, install **Emscripten 6.0.13** with emsdk if you need to pin an exact version or use a different host OS:
+**Alternatively**, install **Emscripten 7.0.1** with emsdk if you need to pin an exact version or use a different host OS:
 ```
 git clone https://github.com/emscripten-core/emsdk.git $HOME/emsdk
 cd $HOME/emsdk
-./emsdk install 6.0.13
-./emsdk activate 6.0.13
+./emsdk install 7.0.1
+./emsdk activate 7.0.1
 ```
 
 ### 2.2. Activate the Emscripten environment
@@ -279,6 +279,15 @@ python3 ../tools/wasm/serve.py 0.0.0.0:8080
 ```
 
 Keep opening the launcher from `127.0.0.1` or `localhost`: over plain http, any other address is not a secure context, so the browser withholds `SharedArrayBuffer`.
+
+To open Kodi on another device, such as a phone or a tablet, serve it over https. Create a self-signed certificate once and pass it with `--cert` and `--key`. Keep both files outside the build directory, as the server serves everything in it:
+```
+mkdir -p $HOME/kodi-wasm-tls
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=kodi-wasm" -keyout $HOME/kodi-wasm-tls/key.pem -out $HOME/kodi-wasm-tls/cert.pem
+python3 ../tools/wasm/serve.py 0.0.0.0:8443 --cert $HOME/kodi-wasm-tls/cert.pem --key $HOME/kodi-wasm-tls/key.pem
+```
+
+Then open `https://<this machine's address>:8443/kodi.html` on the device and accept the browser's certificate warning. With `-DENABLE_WASM_DEV_PROXY=ON`, the proxy only answers requests from this machine; add `--allow-lan-proxy` so the device can use it, which lets any client on the LAN use it too.
 
 > [!NOTE]
 > WebGL 2 is required. Audio only starts after a first user interaction (keyboard, mouse or touch), which is the browser's autoplay policy rather than a Kodi limitation.
