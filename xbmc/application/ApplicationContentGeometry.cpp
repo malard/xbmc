@@ -80,17 +80,14 @@ CApplicationContentGeometry::CApplicationContentGeometry() = default;
 void CApplicationContentGeometry::Announce(const EffectiveGeometry& geometry,
                                            const DrawnGeometry& drawn)
 {
-  const auto announcer = CServiceBroker::GetAppComponents().GetComponent<CPlaybackAnnouncer>();
-  if (!announcer)
-    return;
-
   CVariant data{CVariant::VariantTypeObject};
   SerializeEffectiveGeometry(geometry, data["contentRect"]);
 
   if (drawn.Drawn())
     SerializeDrawnGeometry(drawn, data["screen"]);
 
-  announcer->OnContentGeometryChanged(std::move(data));
+  CServiceBroker::GetAppComponents().GetComponent<CPlaybackAnnouncer>()->OnContentGeometryChanged(
+      std::move(data));
 }
 
 void CApplicationContentGeometry::Set(const EffectiveGeometry& geometry)
