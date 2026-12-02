@@ -958,7 +958,7 @@ void CTCPServer::WaitForWorkers()
   m_workersDone.wait(lock, [this, self] { return m_activeWorkers <= self; });
 }
 
-void CTCPServer::CTCPClient::PushBuffer(CTCPServer *host, const char *buffer, int length)
+void CTCPServer::CTCPClient::PushBuffer(CTCPServer* host, const char* buffer, int length)
 {
   bool inObject = false;
   bool inString = false;

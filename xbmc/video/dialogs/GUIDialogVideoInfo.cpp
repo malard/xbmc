@@ -83,6 +83,7 @@ using namespace XFILE;
 using namespace KODI;
 using namespace KODI::MESSAGING;
 using KODI::MEDIA::MediaSection;
+
 using KODI::MEDIA::MediaTypeFromName;
 using KODI::MEDIA::MediaTypeOf;
 using KODI::MEDIA::PluralNameOf;

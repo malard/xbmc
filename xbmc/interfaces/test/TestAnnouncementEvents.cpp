@@ -242,7 +242,8 @@ TEST(TestAnnouncementEvents, LibraryUpdateData)
 
   CVariant properties;
   properties["title"] = "Film";
-  ExpectData(AudioLibraryEvent{Update{.type = KODI::MEDIA::TYPE::ALBUM, .id = 4, .properties = properties}},
+  ExpectData(AudioLibraryEvent{Update{
+                 .type = KODI::MEDIA::TYPE::ALBUM, .id = 4, .properties = properties}},
              R"({"type":"album","id":4,"properties":{"title":"Film"}})");
 }
 

@@ -1491,6 +1491,10 @@ TEST(TestUtil, ExternalStreamDetailsOfABlurayVersionsSubtitle)
   }
 }
 
+/*!
+ * A percent-encoded path reaches here from any VFS that escapes its names - WebDAV among them.
+ * Hiding the extension must not hand back the escaped form.
+ */
 class TestTitleFromPath : public Test
 {
 protected:
@@ -1514,6 +1518,7 @@ private:
 TEST_F(TestTitleFromPath, DecodesAnEscapedNameWhileHidingTheExtension)
 {
   EXPECT_EQ("file name", CUtil::GetTitleFromPath("davs://server/files/file%20name.mkv"));
+  EXPECT_EQ("file_name", CUtil::GetTitleFromPath("davs://server/files/file_name.mkv"));
 }
 
 TEST_F(TestTitleFromPath, DecodesLosslessURIPathNames)
@@ -1524,9 +1529,9 @@ TEST_F(TestTitleFromPath, DecodesLosslessURIPathNames)
             CUtil::GetTitleFromPath("http:/Video%20clips/?title=ignored#part", true));
 }
 
-TEST_F(TestTitleFromPath, LeavesAnUnescapedNameAlone)
+/*! A local path is not escaped, so decoding one would corrupt every name holding a plus. */
+TEST_F(TestTitleFromPath, LeavesALocalNameAlone)
 {
-  EXPECT_EQ("file_name", CUtil::GetTitleFromPath("davs://server/files/file_name.mkv"));
   EXPECT_EQ("C++ Media", CUtil::GetTitleFromPath("/path/to/C++ Media.mkv"));
   EXPECT_EQ("100% proof", CUtil::GetTitleFromPath("/path/to/100% proof.mkv"));
 }

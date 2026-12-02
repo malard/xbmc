@@ -407,6 +407,184 @@ TEST_F(TestTCPServer, ANotificationOnlyBatchKeepsTheConnectionOpen)
                     R"({"jsonrpc":"2.0","method":"Test.Notify"}])");
 }
 
+TEST_F(TestTCPServer, AnIdleConnectionHoldsNoWorker)
+{
+  const std::string request = R"({"jsonrpc":"2.0","method":"JSONRPC.Ping","id":1})";
+
+  for (int i = 0; i < 4; ++i)
+  {
+    const SOCKET client = Connect();
+    ASSERT_NE(INVALID_SOCKET, client);
+    ASSERT_EQ(static_cast<int>(request.size()),
+              send(client, request.data(), static_cast<int>(request.size()), 0))
+        << "socket error " << SocketError();
+    ASSERT_TRUE(ReadReply(client)) << "connection " << i << " got no reply";
+  }
+
+  // Every request has been answered and every connection is still open
+  EXPECT_TRUE(WaitForNoWorkers()) << CTCPServer::GetActiveWorkers() << " workers still running";
+}
+
+TEST_F(TestTCPServer, AnIncompleteRequestHoldsNoWorker)
+{
+  const SOCKET client = Connect();
+  ASSERT_NE(INVALID_SOCKET, client);
+
+  // Answered once complete, so the first half has been read and handed to a worker by then
+  const std::string first = R"({"jsonrpc":"2.0","method":)";
+  const std::string rest = R"("JSONRPC.Ping","id":1})";
+  ASSERT_EQ(static_cast<int>(first.size()),
+            send(client, first.data(), static_cast<int>(first.size()), 0))
+      << "socket error " << SocketError();
+  std::this_thread::sleep_for(200ms);
+  EXPECT_TRUE(WaitForNoWorkers()) << "a half-sent request held a worker";
+
+  ASSERT_EQ(static_cast<int>(rest.size()),
+            send(client, rest.data(), static_cast<int>(rest.size()), 0))
+      << "socket error " << SocketError();
+  EXPECT_TRUE(ReadReply(client)) << "the request was not answered once complete";
+}
+
+TEST_F(TestTCPServer, APeerThatStopsReadingHoldsUpNoAnnouncement)
+{
+  // The test environment never starts its announcement thread, so run one for this test
+  CTCPServer::StopServer(true);
+  m_previousAnnouncementManager = CServiceBroker::GetAnnouncementManager();
+  const auto manager = m_announcementManager =
+      std::make_shared<ANNOUNCEMENT::CAnnouncementManager>();
+  CServiceBroker::RegisterAnnouncementManager(manager);
+  manager->Start();
+  ASSERT_NO_FATAL_FAILURE(StartServer());
+
+  const SOCKET stalled = Connect();
+  ASSERT_NE(INVALID_SOCKET, stalled);
+  ASSERT_TRUE(Exchange(stalled, R"({"jsonrpc":"2.0","method":"JSONRPC.Ping","id":1})"));
+
+  // Not sent the flood, so only the stalled peer is sent more than it reads
+  const SOCKET listener = Connect();
+  ASSERT_NE(INVALID_SOCKET, listener);
+  ASSERT_TRUE(Exchange(listener, R"({"jsonrpc":"2.0","method":"JSONRPC.SetConfiguration",)"
+                                 R"("params":{"notifications":{"Other":false}},"id":1})"));
+
+  // Far more than the socket buffers hold
+  manager->AddAnnouncer(&m_progress, ANNOUNCEMENT::Other);
+  const CVariant data(std::string(60000, 'x'));
+  bool floodDispatched = true;
+  for (int i = 0; i < 400; ++i)
+  {
+    manager->Announce(ANNOUNCEMENT::OtherEvent{"test", "flood", data});
+    // Time delivery after the flood, rather than timing the serialization of all its data.
+    if (!m_progress.m_announced.Wait(5s))
+    {
+      floodDispatched = false;
+      break;
+    }
+  }
+  // A later queue entry proves all callbacks for the flood have finished.
+  manager->Announce(ANNOUNCEMENT::OtherEvent{"test", "barrier", CVariant{}});
+  const bool barrierDispatched = m_progress.m_barrierDispatched.Wait(5s);
+  manager->Announce(ANNOUNCEMENT::GUIEvent{ANNOUNCEMENT::EVENT::GUI::ScreensaverActivated{}});
+
+  const bool delivered = ReadUntil(listener, "GUI.OnScreensaverActivated", 5s);
+
+  std::promise<void> stopped;
+  auto done = stopped.get_future();
+  std::thread stopper(
+      [&stopped]
+      {
+        CTCPServer::StopServer(true);
+        stopped.set_value();
+      });
+  const bool stoppedInTime = done.wait_for(5s) == std::future_status::ready;
+
+  // Closing the peer fails a send blocked on it, so a hang ends here rather than in the suite
+  closesocket(stalled);
+  closesocket(listener);
+  m_clients.clear();
+  stopper.join();
+
+  EXPECT_TRUE(floodDispatched) << "a peer that stopped reading held up announcement dispatch";
+  EXPECT_TRUE(barrierDispatched) << "flood announcements did not finish dispatching";
+  EXPECT_TRUE(delivered) << "a peer that stopped reading held up an announcement to another";
+  EXPECT_TRUE(stoppedInTime) << "StopServer waited on a peer that stopped reading";
+}
+
+TEST_F(TestTCPServer, StopWaitsForARunningRequestAndStartsNoOther)
+{
+  const SOCKET client = Connect();
+  ASSERT_NE(INVALID_SOCKET, client);
+
+  // One write, so the second request is already with the worker when the first blocks it
+  const std::string requests = R"({"jsonrpc":"2.0","method":"Test.Block","id":1})"
+                               R"({"jsonrpc":"2.0","method":"Test.Record","id":2})";
+  ASSERT_EQ(static_cast<int>(requests.size()),
+            send(client, requests.data(), static_cast<int>(requests.size()), 0))
+      << "socket error " << SocketError();
+  ASSERT_TRUE(requestBlocked.Wait(5s)) << ReadReply(client, 0ms).message();
+
+  std::promise<void> stopped;
+  auto done = stopped.get_future();
+  std::thread stopper(
+      [&stopped]
+      {
+        CTCPServer::StopServer(true);
+        stopped.set_value();
+      });
+  // The application tears down what a request reaches once StopServer(true) returns
+  const bool stoppedEarly = done.wait_for(4s) == std::future_status::ready;
+  releaseRequest.Set();
+  const bool stoppedOnRelease = done.wait_for(5s) == std::future_status::ready;
+  stopper.join();
+
+  EXPECT_FALSE(stoppedEarly) << "StopServer returned while a request was still running";
+  EXPECT_TRUE(stoppedOnRelease) << "StopServer did not return once the request finished";
+  EXPECT_FALSE(laterRequestStarted.Wait(1s)) << "a request started after StopServer was called";
+}
+
+TEST_F(TestTCPServer, ARequestCanStopTheServerItArrivedOn)
+{
+  const SOCKET client = Connect();
+  ASSERT_NE(INVALID_SOCKET, client);
+  const std::string request = R"({"jsonrpc":"2.0","method":"Test.Stop","id":1})";
+  ASSERT_EQ(static_cast<int>(request.size()),
+            send(client, request.data(), static_cast<int>(request.size()), 0))
+      << "socket error " << SocketError();
+
+  EXPECT_TRUE(stoppedFromRequest.Wait(5s))
+      << "stop callback entered: " << stopClaimed << "; " << ReadReply(client, 0ms).message();
+}
+
+TEST_F(TestTCPServer, StopWaitsForRequestsAfterTheServerThreadHasExited)
+{
+  const SOCKET client = Connect();
+  ASSERT_NE(INVALID_SOCKET, client);
+  const std::string request = R"({"jsonrpc":"2.0","method":"Test.Block","id":1})";
+  ASSERT_EQ(static_cast<int>(request.size()),
+            send(client, request.data(), static_cast<int>(request.size()), 0))
+      << "socket error " << SocketError();
+  ASSERT_TRUE(requestBlocked.Wait(5s)) << ReadReply(client, 0ms).message();
+
+  // Application shutdown signals every service to stop before it waits for any of them
+  CTCPServer::StopServer(false);
+  for (auto waited = 0ms; CTCPServer::IsRunning() && waited < 5s; waited += 10ms)
+    std::this_thread::sleep_for(10ms);
+  ASSERT_FALSE(CTCPServer::IsRunning());
+
+  std::thread releaser(
+      []
+      {
+        std::this_thread::sleep_for(200ms);
+        releaseRequest.Set();
+      });
+  CServiceBroker::GetNetwork().GetServices().StopJSONRPCServer(true);
+  const bool returned = blockedRequestReturned;
+  releaser.join();
+  // Nothing may still be in a request once its method is removed
+  CTCPServer::StopServer(true);
+
+  EXPECT_TRUE(returned) << "StopJSONRPCServer(true) did not wait for a running request";
+}
+
 TEST_F(TestTCPServer, WriteHalfCloseDrainsOutputWithoutAWorker)
 {
   CTCPServer::StopServer(true);
@@ -589,182 +767,4 @@ TEST_F(TestTCPServer, StopAbortsAWriteHalfClosedNonreadingPeer)
   m_clients.clear();
   stopper.join();
   EXPECT_TRUE(stoppedInTime);
-}
-
-TEST_F(TestTCPServer, AnIdleConnectionHoldsNoWorker)
-{
-  const std::string request = R"({"jsonrpc":"2.0","method":"JSONRPC.Ping","id":1})";
-
-  for (int i = 0; i < 4; ++i)
-  {
-    const SOCKET client = Connect();
-    ASSERT_NE(INVALID_SOCKET, client);
-    ASSERT_EQ(static_cast<int>(request.size()),
-              send(client, request.data(), static_cast<int>(request.size()), 0))
-        << "socket error " << SocketError();
-    ASSERT_TRUE(ReadReply(client)) << "connection " << i << " got no reply";
-  }
-
-  // Every request has been answered and every connection is still open
-  EXPECT_TRUE(WaitForNoWorkers()) << CTCPServer::GetActiveWorkers() << " workers still running";
-}
-
-TEST_F(TestTCPServer, AnIncompleteRequestHoldsNoWorker)
-{
-  const SOCKET client = Connect();
-  ASSERT_NE(INVALID_SOCKET, client);
-
-  // Answered once complete, so the first half has been read and handed to a worker by then
-  const std::string first = R"({"jsonrpc":"2.0","method":)";
-  const std::string rest = R"("JSONRPC.Ping","id":1})";
-  ASSERT_EQ(static_cast<int>(first.size()),
-            send(client, first.data(), static_cast<int>(first.size()), 0))
-      << "socket error " << SocketError();
-  std::this_thread::sleep_for(200ms);
-  EXPECT_TRUE(WaitForNoWorkers()) << "a half-sent request held a worker";
-
-  ASSERT_EQ(static_cast<int>(rest.size()),
-            send(client, rest.data(), static_cast<int>(rest.size()), 0))
-      << "socket error " << SocketError();
-  EXPECT_TRUE(ReadReply(client)) << "the request was not answered once complete";
-}
-
-TEST_F(TestTCPServer, APeerThatStopsReadingHoldsUpNoAnnouncement)
-{
-  // The test environment never starts its announcement thread, so run one for this test
-  CTCPServer::StopServer(true);
-  m_previousAnnouncementManager = CServiceBroker::GetAnnouncementManager();
-  const auto manager = m_announcementManager =
-      std::make_shared<ANNOUNCEMENT::CAnnouncementManager>();
-  CServiceBroker::RegisterAnnouncementManager(manager);
-  manager->Start();
-  ASSERT_NO_FATAL_FAILURE(StartServer());
-
-  const SOCKET stalled = Connect();
-  ASSERT_NE(INVALID_SOCKET, stalled);
-  ASSERT_TRUE(Exchange(stalled, R"({"jsonrpc":"2.0","method":"JSONRPC.Ping","id":1})"));
-
-  // Not sent the flood, so only the stalled peer is sent more than it reads
-  const SOCKET listener = Connect();
-  ASSERT_NE(INVALID_SOCKET, listener);
-  ASSERT_TRUE(Exchange(listener, R"({"jsonrpc":"2.0","method":"JSONRPC.SetConfiguration",)"
-                                 R"("params":{"notifications":{"Other":false}},"id":1})"));
-
-  // Far more than the socket buffers hold
-  manager->AddAnnouncer(&m_progress, ANNOUNCEMENT::Other);
-  const CVariant data(std::string(60000, 'x'));
-  bool floodDispatched = true;
-  for (int i = 0; i < 400; ++i)
-  {
-    manager->Announce(ANNOUNCEMENT::OtherEvent{"test", "flood", data});
-    // Time delivery after the flood, rather than timing the serialization of all its data.
-    if (!m_progress.m_announced.Wait(5s))
-    {
-      floodDispatched = false;
-      break;
-    }
-  }
-  // A later queue entry proves all callbacks for the flood have finished.
-  manager->Announce(ANNOUNCEMENT::OtherEvent{"test", "barrier", CVariant{}});
-  const bool barrierDispatched = m_progress.m_barrierDispatched.Wait(5s);
-  manager->Announce(ANNOUNCEMENT::GUIEvent{ANNOUNCEMENT::EVENT::GUI::ScreensaverActivated{}});
-
-  const bool delivered = ReadUntil(listener, "GUI.OnScreensaverActivated", 5s);
-
-  std::promise<void> stopped;
-  auto done = stopped.get_future();
-  std::thread stopper(
-      [&stopped]
-      {
-        CTCPServer::StopServer(true);
-        stopped.set_value();
-      });
-  const bool stoppedInTime = done.wait_for(5s) == std::future_status::ready;
-
-  // Closing the peer fails a send blocked on it, so a hang ends here rather than in the suite
-  closesocket(stalled);
-  closesocket(listener);
-  m_clients.clear();
-  stopper.join();
-
-  EXPECT_TRUE(floodDispatched) << "a peer that stopped reading held up announcement dispatch";
-  EXPECT_TRUE(barrierDispatched) << "flood announcements did not finish dispatching";
-  EXPECT_TRUE(delivered) << "a peer that stopped reading held up an announcement to another";
-  EXPECT_TRUE(stoppedInTime) << "StopServer waited on a peer that stopped reading";
-}
-
-TEST_F(TestTCPServer, StopWaitsForARunningRequestAndStartsNoOther)
-{
-  const SOCKET client = Connect();
-  ASSERT_NE(INVALID_SOCKET, client);
-
-  // One write, so the second request is already with the worker when the first blocks it
-  const std::string requests = R"({"jsonrpc":"2.0","method":"Test.Block","id":1})"
-                               R"({"jsonrpc":"2.0","method":"Test.Record","id":2})";
-  ASSERT_EQ(static_cast<int>(requests.size()),
-            send(client, requests.data(), static_cast<int>(requests.size()), 0))
-      << "socket error " << SocketError();
-  ASSERT_TRUE(requestBlocked.Wait(5s)) << ReadReply(client, 0ms).message();
-
-  std::promise<void> stopped;
-  auto done = stopped.get_future();
-  std::thread stopper(
-      [&stopped]
-      {
-        CTCPServer::StopServer(true);
-        stopped.set_value();
-      });
-  // The application tears down what a request reaches once StopServer(true) returns
-  const bool stoppedEarly = done.wait_for(4s) == std::future_status::ready;
-  releaseRequest.Set();
-  const bool stoppedOnRelease = done.wait_for(5s) == std::future_status::ready;
-  stopper.join();
-
-  EXPECT_FALSE(stoppedEarly) << "StopServer returned while a request was still running";
-  EXPECT_TRUE(stoppedOnRelease) << "StopServer did not return once the request finished";
-  EXPECT_FALSE(laterRequestStarted.Wait(1s)) << "a request started after StopServer was called";
-}
-
-TEST_F(TestTCPServer, ARequestCanStopTheServerItArrivedOn)
-{
-  const SOCKET client = Connect();
-  ASSERT_NE(INVALID_SOCKET, client);
-  const std::string request = R"({"jsonrpc":"2.0","method":"Test.Stop","id":1})";
-  ASSERT_EQ(static_cast<int>(request.size()),
-            send(client, request.data(), static_cast<int>(request.size()), 0))
-      << "socket error " << SocketError();
-
-  EXPECT_TRUE(stoppedFromRequest.Wait(5s))
-      << "stop callback entered: " << stopClaimed << "; " << ReadReply(client, 0ms).message();
-}
-
-TEST_F(TestTCPServer, StopWaitsForRequestsAfterTheServerThreadHasExited)
-{
-  const SOCKET client = Connect();
-  ASSERT_NE(INVALID_SOCKET, client);
-  const std::string request = R"({"jsonrpc":"2.0","method":"Test.Block","id":1})";
-  ASSERT_EQ(static_cast<int>(request.size()),
-            send(client, request.data(), static_cast<int>(request.size()), 0))
-      << "socket error " << SocketError();
-  ASSERT_TRUE(requestBlocked.Wait(5s)) << ReadReply(client, 0ms).message();
-
-  // Application shutdown signals every service to stop before it waits for any of them
-  CTCPServer::StopServer(false);
-  for (auto waited = 0ms; CTCPServer::IsRunning() && waited < 5s; waited += 10ms)
-    std::this_thread::sleep_for(10ms);
-  ASSERT_FALSE(CTCPServer::IsRunning());
-
-  std::thread releaser(
-      []
-      {
-        std::this_thread::sleep_for(200ms);
-        releaseRequest.Set();
-      });
-  CServiceBroker::GetNetwork().GetServices().StopJSONRPCServer(true);
-  const bool returned = blockedRequestReturned;
-  releaser.join();
-  // Nothing may still be in a request once its method is removed
-  CTCPServer::StopServer(true);
-
-  EXPECT_TRUE(returned) << "StopJSONRPCServer(true) did not wait for a running request";
 }

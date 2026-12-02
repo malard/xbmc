@@ -100,6 +100,7 @@ using namespace KODI::GUILIB;
 using namespace KODI::VIDEO;
 using namespace std::chrono_literals;
 using KODI::MEDIA::MediaSection;
+
 using KODI::MEDIA::MediaTypeFromName;
 using KODI::MEDIA::NameOf;
 using KODI::MEDIA::PluralNameOf;

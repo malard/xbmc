@@ -68,6 +68,7 @@ using namespace VIDEODATABASEDIRECTORY;
 using namespace KODI;
 using namespace KODI::MESSAGING;
 using KODI::MEDIA::MediaSection;
+
 using KODI::MEDIA::MediaTypeFromName;
 using KODI::MEDIA::NameOf;
 

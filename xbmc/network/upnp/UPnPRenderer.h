@@ -13,7 +13,6 @@
 #include <Platinum/Source/Devices/MediaRenderer/PltMediaRenderer.h>
 
 class CFileItem;
-class CVariant;
 
 namespace UPNP
 {

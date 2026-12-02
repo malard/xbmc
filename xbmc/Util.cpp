@@ -417,9 +417,7 @@ std::string CUtil::GetTitleFromPath(const CURL& url, bool bIsFolder /* = false *
   if (!CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
           CSettings::SETTING_FILELISTS_SHOWEXTENSIONS) &&
       !bIsFolder)
-  {
     URIUtils::RemoveExtension(strFilename);
-  }
 
   return strFilename;
 }

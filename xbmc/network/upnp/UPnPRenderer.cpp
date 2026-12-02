@@ -243,7 +243,7 @@ NPT_Result CUPnPRenderer::ProcessHttpGetRequest(NPT_HttpRequest& request,
 }
 
 /*----------------------------------------------------------------------
-|   CUPnPRenderer::Announce
+|   CUPnPRenderer::OnPlayerEvent
 +---------------------------------------------------------------------*/
 void CUPnPRenderer::OnPlayerEvent(const ANNOUNCEMENT::PlayerEvent& event)
 {
