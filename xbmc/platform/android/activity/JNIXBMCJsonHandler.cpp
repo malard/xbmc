@@ -48,16 +48,6 @@ jstring CJNIXBMCJsonHandler::_requestJSON(JNIEnv *env, jobject thiz, jstring req
 
 /**********************************/
 
-bool CJNIXBMCJsonHandler::CJNITransportLayer::PrepareDownload(const char *path, CVariant &details, std::string &protocol)
-{
-  return false;
-}
-
-bool CJNIXBMCJsonHandler::CJNITransportLayer::Download(const char *path, CVariant &result)
-{
-  return false;
-}
-
 int CJNIXBMCJsonHandler::CJNITransportLayer::GetCapabilities()
 {
   return JSONRPC::Response;

@@ -16,8 +16,6 @@ class CVariant;
 class CAddOnTransport : public JSONRPC::ITransportLayer
 {
 public:
-  bool PrepareDownload(const char *path, CVariant &details, std::string &protocol) override { return false; }
-  bool Download(const char *path, CVariant& result) override { return false; }
   int GetCapabilities() override { return JSONRPC::Response; }
 
   class CAddOnClient : public JSONRPC::IClient

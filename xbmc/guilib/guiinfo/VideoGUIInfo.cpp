@@ -30,10 +30,8 @@
 #include "resources/LocalizeStrings.h"
 #include "resources/ResourcesComponent.h"
 #include "settings/AdvancedSettings.h"
-#include "settings/SettingUtils.h"
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
-#include "settings/lib/Setting.h"
 #include "utils/ArtTypes.h"
 #include "utils/AspectRatioVocabulary.h"
 #include "utils/DefaultArt.h"
@@ -180,6 +178,7 @@ bool CVideoGUIInfo::GetLabel(std::string& value,
                              const CGUIInfo& info,
                              std::string* fallback) const
 {
+  const auto advancedSettings{CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()};
   if (GUIINFO::IsPlayListEntryInfo(info, VIDEOPLAYER_OFFSET_POSITION_FIRST,
                                    VIDEOPLAYER_OFFSET_POSITION_LAST))
     return GetPlaylistInfo(value, info);
@@ -370,15 +369,11 @@ bool CVideoGUIInfo::GetLabel(std::string& value,
         return true;
       case VIDEOPLAYER_STUDIO:
       case LISTITEM_STUDIO:
-        value = StringUtils::Join(
-            tag->m_studio,
-            CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoItemSeparator);
+        value = StringUtils::Join(tag->m_studio, advancedSettings->m_videoItemSeparator);
         return true;
       case VIDEOPLAYER_COUNTRY:
       case LISTITEM_COUNTRY:
-        value = StringUtils::Join(
-            tag->m_country,
-            CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoItemSeparator);
+        value = StringUtils::Join(tag->m_country, advancedSettings->m_videoItemSeparator);
         return true;
       case VIDEOPLAYER_MPAA:
       case LISTITEM_MPAA:
@@ -402,9 +397,7 @@ bool CVideoGUIInfo::GetLabel(std::string& value,
         return true;
       case VIDEOPLAYER_ARTIST:
       case LISTITEM_ARTIST:
-        value = StringUtils::Join(
-            tag->m_artist,
-            CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoItemSeparator);
+        value = StringUtils::Join(tag->m_artist, advancedSettings->m_videoItemSeparator);
         return true;
       case VIDEOPLAYER_ALBUM:
       case LISTITEM_ALBUM:
@@ -480,9 +473,7 @@ bool CVideoGUIInfo::GetLabel(std::string& value,
         value = tag->m_strStatus;
         return true;
       case LISTITEM_TAG:
-        value = StringUtils::Join(
-            tag->m_tags,
-            CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoItemSeparator);
+        value = StringUtils::Join(tag->m_tags, advancedSettings->m_videoItemSeparator);
         return true;
       case LISTITEM_SET:
         value = tag->m_set.GetTitle();
@@ -582,6 +573,13 @@ bool CVideoGUIInfo::GetLabel(std::string& value,
         return true;
       case LISTITEM_SUBTITLE_LANGUAGE:
         value = tag->m_streamDetails.GetSubtitleLanguage().ToString();
+        return true;
+      case LISTITEM_AUDIO_LANGUAGE_NAME:
+        value = tag->m_streamDetails.GetAudioLanguage(tag->GetDescribedAudioStreamIndex())
+                    .ToEnglishName();
+        return true;
+      case LISTITEM_SUBTITLE_LANGUAGE_NAME:
+        value = tag->m_streamDetails.GetSubtitleLanguage().ToEnglishName();
         return true;
       case LISTITEM_FIRST_AUDIO_LANGUAGE:
         value = tag->m_streamDetails.GetFirstAudioLanguage().ToString();
@@ -1000,7 +998,7 @@ bool CVideoGUIInfo::GetBool(bool& value,
       return true;
     case VIDEOPLAYER_CONTENT:
     {
-      std::string strContent = "files";
+      std::string_view strContent = "files";
       if (tag)
       {
         switch (const MEDIA::TYPE type = tag->GetMediaType())

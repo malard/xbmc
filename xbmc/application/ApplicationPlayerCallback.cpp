@@ -18,7 +18,6 @@
 #include "application/ApplicationPlayer.h"
 #include "application/ApplicationStackHelper.h"
 #include "application/PlaybackAnnouncer.h"
-#include "cores/VideoPlayer/Interface/StreamInfo.h"
 #include "cores/VideoPlayer/LiveGeometryMonitor.h"
 #ifdef HAVE_LIBBLURAY
 #include "filesystem/BlurayDirectory.h"
@@ -27,6 +26,7 @@
 #include "guilib/GUIMessage.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/StereoscopicsManager.h"
+#include "interfaces/PlaybackValues.h"
 #include "interfaces/python/XBPython.h"
 #include "jobs/JobManager.h"
 #include "music/MusicFileItemClassify.h"
@@ -38,9 +38,7 @@
 #include "storage/MediaManager.h"
 #include "utils/ItemProperties.h"
 #include "utils/SaveFileStateJob.h"
-#include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
-#include "utils/Variant.h"
 #include "utils/log.h"
 #include "video/VideoDatabase.h"
 #include "video/VideoFileItemClassify.h"
@@ -57,8 +55,6 @@ using namespace std::chrono_literals;
 
 void CApplicationPlayerCallback::OnPlayBackEnded()
 {
-  CLog::LogF(LOGDEBUG, "call");
-
   CServiceBroker::GetAppComponents().GetComponent<CApplicationContentGeometry>()->Clear();
 
   CGUIMessage msg(GUI_MSG_PLAYBACK_ENDED, 0, 0);
@@ -84,7 +80,6 @@ bool ShouldUpdateStreamDetails(const CFileItem& file)
 
 void CApplicationPlayerCallback::OnPlayBackStarted(const CFileItem& file)
 {
-  CLog::LogF(LOGDEBUG, "call");
   std::shared_ptr<CFileItem> itemCurrentFile;
 
   // check if VideoPlayer should set file item stream details from its current streams
@@ -227,7 +222,7 @@ bool UpdateDiscStackBookmark(CBookmark& bookmark,
         // Not played main title of this part yet
         bookmark.timeInSeconds = bookmark.partNumber;
         bookmark.totalTimeInSeconds = stackHelper->GetTotalPartNumbers();
-        bookmark.playerState = StringUtils::Format("<nextpart>{}</nextpart>", bookmark.partNumber);
+        bookmark.playerState = VIDEO::UTILS::MakeNextPartPlayerState(bookmark.partNumber, "");
       }
       else
       {
@@ -256,7 +251,7 @@ bool UpdateDiscStackBookmark(CBookmark& bookmark,
         bookmark.partNumber += 1;
         bookmark.timeInSeconds = bookmark.partNumber;
         bookmark.totalTimeInSeconds = stackHelper->GetTotalPartNumbers();
-        bookmark.playerState = StringUtils::Format("<nextpart>{}</nextpart>", bookmark.partNumber);
+        bookmark.playerState = VIDEO::UTILS::MakeNextPartPlayerState(bookmark.partNumber, "");
       }
     }
   }
@@ -338,7 +333,6 @@ void UpdateStackAndItem(const CFileItem& file,
     if (!oldStackPath.empty())
     {
       fileItem.SetProperty(ITEM::PROPERTY::NEW_STACK_PATH, true);
-      fileItem.SetProperty("old_stack_path", oldStackPath);
     }
 
     // Also update video info tag with total time of the stack (as this is read for the library display)
@@ -483,8 +477,6 @@ void CApplicationPlayerCallback::OnPlayBackResumed()
 
 void CApplicationPlayerCallback::OnPlayBackStopped()
 {
-  CLog::LogF(LOGDEBUG, "call");
-
   CServiceBroker::GetAppComponents().GetComponent<CApplicationContentGeometry>()->Clear();
 
   CGUIMessage msg(GUI_MSG_PLAYBACK_STOPPED, 0, 0);
@@ -502,8 +494,6 @@ void CApplicationPlayerCallback::OnPlayBackError()
 
 void CApplicationPlayerCallback::OnQueueNextItem()
 {
-  CLog::LogF(LOGDEBUG, "call");
-
   // informs python script currently running that we are requesting the next track
   // (does nothing if python is not loaded)
 #ifdef HAS_PYTHON
@@ -544,8 +534,6 @@ void CApplicationPlayerCallback::OnPlayBackSpeedChanged(int iSpeed)
 
 void CApplicationPlayerCallback::OnAVChange()
 {
-  CLog::LogF(LOGDEBUG, "call");
-
   CServiceBroker::GetGUI()->GetStereoscopicsManager().OnStreamChange();
 
   CServiceBroker::GetAppComponents().GetComponent<CApplicationContentGeometry>()->Refresh();
@@ -556,57 +544,11 @@ void CApplicationPlayerCallback::OnAVChange()
 
 void CApplicationPlayerCallback::OnAVStarted(const CFileItem& file)
 {
-  CLog::LogF(LOGDEBUG, "call");
-
   CServiceBroker::GetAppComponents().GetComponent<CApplicationContentGeometry>()->Refresh();
 
   CGUIMessage msg(GUI_MSG_PLAYBACK_AVSTARTED, 0, 0);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(msg);
 }
-
-namespace
-{
-// Temporary: the streams as JSON-RPC v14 announces them; removed with JSON-RPC v15.
-CVariant V14StreamToObject(int index, const SubtitleStreamInfo& info)
-{
-  CVariant stream(CVariant::VariantTypeObject);
-  stream["index"] = index;
-  stream["codec"] = info.codecDesc;
-  stream["isdefault"] = (info.flags & StreamFlags::FLAG_DEFAULT) != 0;
-  stream["isforced"] = (info.flags & StreamFlags::FLAG_FORCED) != 0;
-  stream["isimpaired"] = (info.flags & StreamFlags::FLAG_VISUAL_IMPAIRED) != 0;
-  stream["language"] = info.language.ToString();
-  stream["name"] = info.name;
-  return stream;
-}
-
-CVariant V14StreamToObject(int index, const AudioStreamInfo& info)
-{
-  CVariant stream(CVariant::VariantTypeObject);
-  stream["index"] = index;
-  stream["bitrate"] = info.bitrate;
-  stream["channels"] = info.channels;
-  stream["codec"] = info.codecDesc;
-  stream["isdefault"] = (info.flags & StreamFlags::FLAG_DEFAULT) != 0;
-  stream["isimpaired"] = (info.flags & StreamFlags::FLAG_HEARING_IMPAIRED) != 0;
-  stream["isoriginal"] = (info.flags & StreamFlags::FLAG_ORIGINAL) != 0;
-  stream["language"] = info.language.ToString();
-  stream["name"] = info.name;
-  return stream;
-}
-
-CVariant V14StreamToObject(int index, const VideoStreamInfo& info)
-{
-  CVariant stream(CVariant::VariantTypeObject);
-  stream["index"] = index;
-  stream["codec"] = info.codecName;
-  stream["height"] = info.height;
-  stream["width"] = info.width;
-  stream["language"] = info.language.ToString();
-  stream["name"] = info.name;
-  return stream;
-}
-} // namespace
 
 void CApplicationPlayerCallback::OnSubtitleVisibilityChanged(bool visible)
 {
@@ -618,21 +560,21 @@ void CApplicationPlayerCallback::OnSubtitleStreamChanged(int index, const Subtit
 {
   CServiceBroker::GetAppComponents().GetComponent<CPlaybackAnnouncer>()->Announce(
       ANNOUNCEMENT::EVENT::PLAYER::PropertiesChanged{.currentSubtitle =
-                                                         V14StreamToObject(index, info)});
+                                                         INTERFACES::StreamToObject(index, info)});
 }
 
 void CApplicationPlayerCallback::OnAudioStreamChanged(int index, const AudioStreamInfo& info)
 {
   CServiceBroker::GetAppComponents().GetComponent<CPlaybackAnnouncer>()->Announce(
       ANNOUNCEMENT::EVENT::PLAYER::PropertiesChanged{.currentAudioStream =
-                                                         V14StreamToObject(index, info)});
+                                                         INTERFACES::StreamToObject(index, info)});
 }
 
 void CApplicationPlayerCallback::OnVideoStreamChanged(int index, const VideoStreamInfo& info)
 {
   CServiceBroker::GetAppComponents().GetComponent<CPlaybackAnnouncer>()->Announce(
       ANNOUNCEMENT::EVENT::PLAYER::PropertiesChanged{.currentVideoStream =
-                                                         V14StreamToObject(index, info)});
+                                                         INTERFACES::StreamToObject(index, info)});
 }
 
 void CApplicationPlayerCallback::OnContentGeometryChanged(const LiveGeometryUpdate& update)
@@ -653,8 +595,9 @@ void CApplicationPlayerCallback::RequestVideoSettings(const CFileItem& fileItem)
     CLog::Log(LOGDEBUG, "Loading settings for {}", CURL::GetRedacted(fileItem.GetPath()));
 
     // Load stored settings if they exist, otherwise use default
+    const int idFile{dbs.GetFileId(fileItem)};
     CVideoSettings vs;
-    if (!dbs.GetVideoSettings(fileItem, vs))
+    if (!dbs.GetVideoSettings(idFile, vs))
       vs = CMediaSettings::GetInstance().GetDefaultVideoSettings();
 
     auto& components = CServiceBroker::GetAppComponents();
@@ -662,7 +605,7 @@ void CApplicationPlayerCallback::RequestVideoSettings(const CFileItem& fileItem)
     appPlayer->SetVideoSettings(vs);
 
     const VIDEO::GEOMETRY::ContentGeometryLookup cached{
-        dbs.GetContentGeometryOfFile(dbs.GetFileId(fileItem), fileItem.GetDynPath())};
+        dbs.GetContentGeometryOfFile(idFile, fileItem.GetDynPath())};
 
     components.GetComponent<CApplicationContentGeometry>()->SetFileInputs(cached);
 

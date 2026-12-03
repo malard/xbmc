@@ -11,14 +11,18 @@
 #include "IClient.h"
 #include "ITransportLayer.h"
 #include "utils/Artwork.h"
+#include "utils/Variant.h"
 
+#include <algorithm>
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 class CFileItem;
 class CVariant;
@@ -44,6 +48,7 @@ enum JSONRPC_STATUS
   BadPermission = -32099,
   NotFound = -32098,
   Unavailable = -32097,
+  AccessDenied = -32096,
   FailedToExecute = -32100
 };
 
@@ -72,12 +77,14 @@ struct JsonRpcStatusDescription
  Every JSONRPC_STATUS that reaches a client as an error appears here exactly once. OK and
  ACK are absent because they produce a result rather than an error.
  */
-inline constexpr std::array<JsonRpcStatusDescription, 9> JSONRPC_STATUS_DESCRIPTIONS{{
+inline constexpr std::array<JsonRpcStatusDescription, 10> JSONRPC_STATUS_DESCRIPTIONS{{
     {ParseError, "ParseError", "Parse error.", "The request could not be parsed as JSON.", false},
     {InvalidRequest, "InvalidRequest", "Invalid request.",
      "The request parsed as JSON but is not a well-formed JSON-RPC 2.0 request object.", false},
     {MethodNotFound, "MethodNotFound", "Method not found.",
-     "The requested method does not exist, or the client lacks the permission to see it.", false},
+     "The requested method does not exist, the client lacks the permission to see it, or it is "
+     "not available over the transport the request arrived on.",
+     false},
     {InvalidParams, "InvalidParams", "Invalid params.",
      "The given parameters do not validate against the schema of the method. The \"data\" member "
      "names the offending parameter and the constraint it failed.",
@@ -85,16 +92,18 @@ inline constexpr std::array<JsonRpcStatusDescription, 9> JSONRPC_STATUS_DESCRIPT
     {InternalError, "InternalError", "Internal error.",
      "The method failed for a reason that no other status describes.", false},
     {FailedToExecute, "FailedToExecute", "Failed to execute method.",
-     "The method was called correctly but the operation it requested did not succeed. Note that "
-     "-32100 sits one code point below the -32099..-32000 range that JSON-RPC 2.0 reserves for "
-     "implementation-defined server errors; this is long-standing and is retained for "
-     "compatibility with existing clients.",
+     "The method was called correctly but the operation it requested did not succeed. Its code "
+     "sits one below the -32099..-32000 range JSON-RPC 2.0 reserves for server errors.",
      false},
     {BadPermission, "BadPermission", "Bad client permission.",
      "The client does not hold every permission the method requires.", false},
     {NotFound, "NotFound", "Not found.", "The requested item does not exist.", false},
     {Unavailable, "Unavailable", "Requested item is unavailable.",
      "The requested item exists but cannot be provided at the moment.", false},
+    {AccessDenied, "AccessDenied", "Access denied.",
+     "What was asked for is locked on this installation: a path outside every source shared for "
+     "remote access, or a setting level the profile's settings lock keeps.",
+     false},
 }};
 
 /*!
@@ -111,6 +120,15 @@ inline const JsonRpcStatusDescription* StatusToDescription(JSONRPC_STATUS status
   }
 
   return nullptr;
+}
+
+//! The description of the status reported under the given name, or nullptr if none is
+inline const JsonRpcStatusDescription* StatusFromName(std::string_view name)
+{
+  const auto description =
+      std::ranges::find_if(JSONRPC_STATUS_DESCRIPTIONS,
+                           [name](const auto& candidate) { return name == candidate.name; });
+  return description != JSONRPC_STATUS_DESCRIPTIONS.end() ? &(*description) : nullptr;
 }
 
 /*!
@@ -241,6 +259,15 @@ inline const JsonRpcReasonDescription& ReasonToDescription(Reason reason)
   return JSONRPC_REASON_DESCRIPTIONS[static_cast<size_t>(reason)];
 }
 
+//! The description of the reason reported under the given name, or nullptr if none is
+inline const JsonRpcReasonDescription* ReasonFromName(std::string_view name)
+{
+  const auto description =
+      std::ranges::find_if(JSONRPC_REASON_DESCRIPTIONS,
+                           [name](const auto& candidate) { return name == candidate.name; });
+  return description != std::end(JSONRPC_REASON_DESCRIPTIONS) ? &(*description) : nullptr;
+}
+
 /*!
  \brief Fails a call for a declared reason, which the response carries in "error.data"
  \param result The handler's result, replaced by the error data
@@ -254,6 +281,13 @@ JSONRPC_STATUS Fail(CVariant& result, JSONRPC_STATUS status, Reason reason, cons
 
 //! A failure's target of one member, e.g. Target("playlist", "audio")
 CVariant Target(const std::string& key, const CVariant& value);
+
+//! A failure's target of one parameter as the caller gave it, e.g. Target(parameterObject, "file")
+template<std::same_as<CVariant> Parameters>
+CVariant Target(const Parameters& parameterObject, const std::string& key)
+{
+  return Target(key, parameterObject[key]);
+}
 
 /*!
  \brief The handler of a JSON-RPC method
@@ -418,4 +452,4 @@ inline const char* PermissionToString(const OperationPermission& permission)
     static void NotifyItemUpdated(const std::shared_ptr<CFileItem>& item);
     static void NotifyItemUpdated(const CVideoInfoTag& info, const KODI::ART::Artwork& artwork);
   };
-}
+} // namespace JSONRPC

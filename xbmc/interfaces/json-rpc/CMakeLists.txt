@@ -7,6 +7,7 @@ set(SOURCES AddonsExecuteAddon.cpp
             FileItemHandler.cpp
             FileOperations.cpp
             GUIOperations.cpp
+            IJSONRPCAnnouncer.cpp
             InputOperations.cpp
             JSONRPC.cpp
             JSONServiceDescription.cpp
@@ -20,8 +21,7 @@ set(SOURCES AddonsExecuteAddon.cpp
             SystemOperations.cpp
             TextureOperations.cpp
             VideoLibrary.cpp
-            VideoLibrarySetSourceContent.cpp
-            XBMCOperations.cpp)
+            VideoLibrarySetSourceContent.cpp)
 
 set(HEADERS AddonsExecuteAddon.h
             AddonsOperations.h
@@ -38,10 +38,12 @@ set(HEADERS AddonsExecuteAddon.h
             ITransportLayer.h
             JSONRPC.h
             JSONRPCUtils.h
+            JSONRPCFields.h
             JSONServiceDescription.h
             JSONUtils.h
             PlayerOperations.h
             PlaylistOperations.h
+            PublishedPlayLists.h
             ProfilesOperations.h
             PVREpgFields.h
             PVROperations.h
@@ -49,8 +51,7 @@ set(HEADERS AddonsExecuteAddon.h
             SystemOperations.h
             TextureOperations.h
             VideoLibrary.h
-            VideoLibrarySetSourceContent.h
-            XBMCOperations.h)
+            VideoLibrarySetSourceContent.h)
 
 core_add_library(jsonrpc_interface)
 add_dependencies(${CORE_LIBRARY} generate_json_header)

@@ -575,11 +575,32 @@ bool CGUIMediaWindow::OnMessage(CGUIMessage& message)
       // application is already shutting down.
       if (g_application.IsStopping())
         return true;
+
+      const bool handled{CGUIWindow::OnMessage(message)};
+      // A third parameter names the item of the folder to select
+      SelectItem(message.GetStringParam(2));
+      return handled;
     }
-    break;
   }
 
   return CGUIWindow::OnMessage(message);
+}
+
+void CGUIMediaWindow::SelectItem(const std::string& path)
+{
+  if (path.empty())
+    return;
+
+  for (int i = 0; i < m_vecItems->Size(); ++i)
+  {
+    // The parent folder item can lead back to the same path
+    const CFileItem& item{*m_vecItems->Get(i)};
+    if (!item.IsParentFolder() && URIUtils::PathEquals(item.GetPath(), path, true))
+    {
+      m_viewControl.SetSelectedItem(i);
+      return;
+    }
+  }
 }
 
 /*!
@@ -1081,6 +1102,7 @@ void CGUIMediaWindow::OnCacheFileItems(CFileItemList &items)
  */
 bool CGUIMediaWindow::OnClick(int iItem, const std::string &player)
 {
+  auto& addonMgr{CServiceBroker::GetAddonMgr()};
   if (iItem < 0 || iItem >= m_vecItems->Size())
     return true;
 
@@ -1127,12 +1149,11 @@ bool CGUIMediaWindow::OnClick(int iItem, const std::string &player)
     // execute the script
     CURL url(pItem->GetPath());
     AddonPtr addon;
-    if (CServiceBroker::GetAddonMgr().GetAddon(url.GetHostName(), addon, AddonType::SCRIPT,
-                                               OnlyEnabled::CHOICE_YES))
+    if (addonMgr.GetAddon(url.GetHostName(), addon, AddonType::SCRIPT, OnlyEnabled::CHOICE_YES))
     {
       if (!CScriptInvocationManager::GetInstance().Stop(addon->LibPath()))
       {
-        CServiceBroker::GetAddonMgr().UpdateLastUsed(addon->ID());
+        addonMgr.UpdateLastUsed(addon->ID());
         CScriptInvocationManager::GetInstance().ExecuteAsync(addon->LibPath(), addon);
       }
       return true;
@@ -1231,7 +1252,7 @@ bool CGUIMediaWindow::OnClick(int iItem, const std::string &player)
     {
       CURL url(m_vecItems->GetPath());
       AddonPtr addon;
-      if (CServiceBroker::GetAddonMgr().GetAddon(url.GetHostName(), addon, OnlyEnabled::CHOICE_YES))
+      if (addonMgr.GetAddon(url.GetHostName(), addon, OnlyEnabled::CHOICE_YES))
       {
         const auto plugin = std::dynamic_pointer_cast<CPluginSource>(addon);
         if (plugin && plugin->Provides(CPluginSource::Content::AUDIO))

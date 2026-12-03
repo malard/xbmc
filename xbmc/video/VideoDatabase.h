@@ -375,6 +375,7 @@ public:
   int GetTvShowId(const std::string& strPath);
   // input value is episode/season number hint - for multiparters
   int GetEpisodeId(const std::string& strFilenameAndPath, int episode = -1, int season = -1);
+  int GetMusicVideoId(const std::string& strFilenameAndPath);
   int GetSeasonId(int idShow, int season) const;
 
   void GetEpisodesByBlurayPath(const std::string& path, std::vector<CVideoInfoTag>& episodes);
@@ -1180,6 +1181,7 @@ public:
                 const SortDescription& sortDescription = SortDescription());
   std::string GetItemById(const std::string &itemType, int id);
 
+  //! \brief Announce the art of an item changed, by the stored media type its art rows carry.
   void UpdateArtForItem(int mediaId, const std::string& mediaType) const;
 
   /*!
@@ -1512,9 +1514,6 @@ protected:
 
   int AddNewMovie(CVideoInfoTag& details);
   int AddNewMusicVideo(CVideoInfoTag& details);
-
-  int GetMusicVideoId(const std::string& strFilenameAndPath);
-
   int GetFileId(const CVideoInfoTag& details);
 
   /*! \brief Get the id of the file of this item and store it in the item
@@ -1675,10 +1674,6 @@ protected:
   int SetFileForUnknown(const std::string& fileAndPath, int oldIdFile, int newIdFile);
 
 private:
-  //! \brief Announce an update for an item named by its stored media type, which an actor has
-  //! but no KODI::MEDIA::TYPE names.
-  static void AnnounceUpdate(const std::string& mediaType, int id);
-
   //! \brief Set the stored content geometry of the files in \p fileIds on their tags in \p byFile.
   void AddStoredContentGeometryForList(const std::map<int, std::vector<CVideoInfoTag*>>& byFile,
                                        const std::string& fileIds);
@@ -1714,6 +1709,15 @@ private:
   //! \brief Announce a library item's change, clearing the cached listings first, unless updates
   //! are not announced
   void AnnounceItemChanged(KODI::MEDIA::TYPE type, int id);
+
+  //! \brief Store \p edit on a file, against the play state it holds
+  bool StorePlayStateEdit(const std::string& file, const PlayStateEdit& edit);
+
+  //! \brief Give each episode of a show the play state its edit sets
+  bool StoreEpisodesPlayState(int idShow, const PlayStateEdit& showEdit);
+
+  //! \brief A TV show that \p path is one of the folders of; a folder beneath one is not
+  bool GetTvShowOfFolder(const std::string& path, CVideoInfoTag& details, CFileItem* item);
 
   //! \brief SetPlayCount, without announcing the count
   CDateTime WritePlayCount(const CFileItem& item, int count, const CDateTime& date);
@@ -1800,15 +1804,6 @@ private:
   static void AnnounceRemove(KODI::MEDIA::TYPE content, int id, bool scanning = false);
 
   static CDateTime GetDateAdded(const std::string& filename, CDateTime dateAdded = CDateTime());
-
-  //! \brief Store \p edit on a file, against the play state it holds
-  bool StorePlayStateEdit(const std::string& file, const PlayStateEdit& edit);
-
-  //! \brief Give each episode of a show the play state its edit sets
-  bool StoreEpisodesPlayState(int idShow, const PlayStateEdit& showEdit);
-
-  //! \brief A TV show that \p path is one of the folders of; a folder beneath one is not
-  bool GetTvShowOfFolder(const std::string& path, CVideoInfoTag& details, CFileItem* item);
 
   //! The dates added of files and folders about to be added \sa PrepareDateAdded
   std::map<std::string, CDateTime, std::less<>> m_preparedDatesAdded;

@@ -33,6 +33,8 @@
 #include "filesystem/MultiPathDirectory.h"
 #include "filesystem/PluginDirectory.h"
 #include "filesystem/StackDirectory.h"
+#include "filesystem/VideoDatabaseDirectory.h"
+#include "filesystem/VideoDatabaseDirectory/DirectoryNode.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
@@ -6812,7 +6814,12 @@ void CVideoDatabase::UpdateArtForItem(int mediaId, const std::string& mediaType)
   if (!m_announceUpdates)
     return;
 
-  AnnounceUpdate(mediaType, mediaId);
+  const MEDIA::TYPE type{MEDIA::MediaTypeOf(mediaType)};
+  CServiceBroker::GetAnnouncementManager()->Announce(
+      ANNOUNCEMENT::VideoLibraryEvent{ANNOUNCEMENT::EVENT::LIBRARY::Update{
+          .type = type,
+          .otherType = type == MEDIA::TYPE::NONE ? mediaType : std::string{},
+          .id = mediaId}});
 }
 
 bool CVideoDatabase::GetArtForAsset(int assetId,
@@ -7753,7 +7760,8 @@ void CVideoDatabase::UpdateFanart(const CFileItem& item, VideoDbContentType type
   {
     m_pDS->exec(exec);
 
-    AnnounceUpdate(mediaType, mediaId);
+    if (m_announceUpdates)
+      AnnounceUpdate(mediaType, mediaId);
   }
   catch (...)
   {
@@ -7817,7 +7825,7 @@ CDateTime CVideoDatabase::WritePlayCount(const CFileItem& item, int count, const
     m_pDS->exec(strSQL);
 
     // We only need to announce changes to video items in the library
-    if (item.HasVideoInfoTag() && item.GetVideoInfoTag()->m_iDbId > 0)
+    if (m_announceUpdates && item.HasVideoInfoTag() && item.GetVideoInfoTag()->m_iDbId > 0)
     {
       ANNOUNCEMENT::EVENT::LIBRARY::Update update{
           .type = item.GetVideoInfoTag()->GetMediaType(),
@@ -7893,7 +7901,8 @@ void CVideoDatabase::UpdateMovieTitle(int idMovie,
     if (content != MEDIA::TYPE::NONE)
     {
       SetSingleValue(iType, idMovie, Field::TITLE, strNewMovieTitle);
-      AnnounceUpdate(content, idMovie);
+      if (m_announceUpdates)
+        AnnounceUpdate(content, idMovie);
     }
   }
   catch (...)
@@ -7929,7 +7938,8 @@ bool CVideoDatabase::UpdateVideoSortTitle(int idDb,
 
     if (SetSingleValue(iType, idDb, Field::SORT_TITLE, strNewSortTitle))
     {
-      AnnounceUpdate(content, idDb);
+      if (m_announceUpdates)
+        AnnounceUpdate(content, idDb);
       return true;
     }
   }
@@ -8333,7 +8343,9 @@ bool CVideoDatabase::GetMusicVideoAlbumsNav(const std::string& strBaseDir, CFile
     extFilter.fields += ", path.strPath";
     extFilter.AppendJoin("join files on files.idFile = musicvideo_view.idFile join path on path.idPath = files.idPath");
 
-    if (StringUtils::EndsWith(strBaseDir,"albums/"))
+    // Only the overview's albums node; an artist's list also holds videos without an album
+    if (CVideoDatabaseDirectory::GetDirectoryType(strBaseDir) ==
+        VIDEODATABASEDIRECTORY::NodeType::MUSICVIDEOS_OVERVIEW)
       extFilter.AppendWhere(PrepareSQL("musicvideo_view.c%02d != ''", VIDEODB_ID_MUSICVIDEO_ALBUM));
 
     extFilter.AppendGroup(PrepareSQL(" CASE WHEN musicvideo_view.c09 !='' THEN musicvideo_view.c09 "
@@ -8560,7 +8572,8 @@ bool CVideoDatabase::GetPeopleNav(const std::string& strBaseDir,
       {
         bMainArtistOnly = !CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
             CSettings::SETTING_VIDEOLIBRARY_SHOWPERFORMERS);
-        if (StringUtils::EndsWith(strBaseDir, "directors/"))
+        if (CVideoDatabaseDirectory::GetDirectoryChildType(strBaseDir) ==
+            VIDEODATABASEDIRECTORY::NodeType::DIRECTOR)
           // only set this to true if getting artists and show all performers is false
           bMainArtistOnly = false;
         view       = NameOf(MEDIA::TYPE::MUSIC_VIDEO);
@@ -8612,7 +8625,8 @@ bool CVideoDatabase::GetPeopleNav(const std::string& strBaseDir,
       {
         bMainArtistOnly = !CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
             CSettings::SETTING_VIDEOLIBRARY_SHOWPERFORMERS);
-        if (StringUtils::EndsWith(strBaseDir, "directors/"))
+        if (CVideoDatabaseDirectory::GetDirectoryChildType(strBaseDir) ==
+            VIDEODATABASEDIRECTORY::NodeType::DIRECTOR)
           // only set this to true if getting artists and show all performers is false
           bMainArtistOnly = false;
         view       = NameOf(MEDIA::TYPE::MUSIC_VIDEO);
@@ -10677,7 +10691,7 @@ int CVideoDatabase::GetMatchingMusicVideo(const std::string& strArtist, const st
     { // we want to return the matching musicvideo
       if (m_profileManager.GetMasterProfile().getLockMode() != LockMode::EVERYONE &&
           !g_passwordManager.bMasterUser)
-        strSQL = PrepareSQL("SELECT musicvideo.idMVideo FROM actor INNER JOIN actor_link ON actor_link.actor_id=actor.actor_id INNER JOIN musicvideo ON actor_link.media_id=musicvideo.idMVideo INNER JOIN files ON files.idFile=musicvideo.idFile INNER JOIN path ON path.idPath=files.idPath WHERE actor_link.media_type='musicvideo' AND musicvideo.c%02d LIKE '%s' AND musicvideo.c%02d LIKE '%s' AND actor.name LIKE '%s'", VIDEODB_ID_MUSICVIDEO_ALBUM, strAlbum.c_str(), VIDEODB_ID_MUSICVIDEO_TITLE, strTitle.c_str(), strArtist.c_str());
+        strSQL = PrepareSQL("SELECT musicvideo.idMVideo, path.strPath FROM actor INNER JOIN actor_link ON actor_link.actor_id=actor.actor_id INNER JOIN musicvideo ON actor_link.media_id=musicvideo.idMVideo INNER JOIN files ON files.idFile=musicvideo.idFile INNER JOIN path ON path.idPath=files.idPath WHERE actor_link.media_type='musicvideo' AND musicvideo.c%02d LIKE '%s' AND musicvideo.c%02d LIKE '%s' AND actor.name LIKE '%s'", VIDEODB_ID_MUSICVIDEO_ALBUM, strAlbum.c_str(), VIDEODB_ID_MUSICVIDEO_TITLE, strTitle.c_str(), strArtist.c_str());
       else
         strSQL = PrepareSQL("select musicvideo.idMVideo from musicvideo join actor_link on actor_link.media_id=musicvideo.idMVideo AND actor_link.media_type='musicvideo' join actor on actor.actor_id=actor_link.actor_id where musicvideo.c%02d like '%s' and musicvideo.c%02d like '%s' and actor.name like '%s'",VIDEODB_ID_MUSICVIDEO_ALBUM,strAlbum.c_str(),VIDEODB_ID_MUSICVIDEO_TITLE,strTitle.c_str(),strArtist.c_str());
     }
@@ -11120,8 +11134,8 @@ void CVideoDatabase::GetTvShowsDirectorsByName(const std::string& strSearch, CFi
       auto pItem = std::make_shared<CFileItem>(m_pDS->fv(1).get_asString());
 
       // TV shows have no directors node, so the director's shows are their titles filtered
-      pItem->SetPath(
-          StringUtils::Format("videodb://tvshows/titles/?directorid={}", m_pDS->fv(0).get_asInt()));
+      pItem->SetPath(StringUtils::Format("{}?directorid={}", VIDEO::DB_PATH::TVSHOW_TITLES,
+                                         m_pDS->fv(0).get_asInt()));
       pItem->SetFolder(true);
       items.Add(std::move(pItem));
       m_pDS->next();
@@ -13707,17 +13721,8 @@ void CVideoDatabase::AnnounceRemove(MEDIA::TYPE content, int id, bool scanning /
 
 void CVideoDatabase::AnnounceUpdate(MEDIA::TYPE content, int id)
 {
-  AnnounceUpdate(NameOf(content), id);
-}
-
-void CVideoDatabase::AnnounceUpdate(const std::string& mediaType, int id)
-{
-  const MEDIA::TYPE type{MEDIA::MediaTypeOf(mediaType)};
-  CServiceBroker::GetAnnouncementManager()->Announce(
-      ANNOUNCEMENT::VideoLibraryEvent{ANNOUNCEMENT::EVENT::LIBRARY::Update{
-          .type = type,
-          .otherType = type == MEDIA::TYPE::NONE ? mediaType : std::string{},
-          .id = id}});
+  CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::VideoLibraryEvent{
+      ANNOUNCEMENT::EVENT::LIBRARY::Update{.type = content, .id = id}});
 }
 
 void CVideoDatabase::AnnounceItemChanged(MEDIA::TYPE type, int id)

@@ -18,9 +18,54 @@
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
 
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 using namespace JSONRPC;
+
+namespace JSONRPC
+{
+namespace
+{
+struct FavouriteType
+{
+  CFavouritesURL::Action action;
+  std::string_view name;
+};
+
+//! The types of favourite a client names, by the action each runs; any other is "unknown"
+constexpr std::array<FavouriteType, 4> FAVOURITE_TYPES{{
+    {CFavouritesURL::Action::ACTIVATE_WINDOW, "window"},
+    {CFavouritesURL::Action::PLAY_MEDIA, "media"},
+    {CFavouritesURL::Action::RUN_SCRIPT, "script"},
+    {CFavouritesURL::Action::START_ANDROID_ACTIVITY, "androidApp"},
+}};
+
+std::optional<std::string_view> NameOf(CFavouritesURL::Action action)
+{
+  const auto type = std::ranges::find(FAVOURITE_TYPES, action, &FavouriteType::action);
+  if (type == FAVOURITE_TYPES.end())
+  {
+    return std::nullopt;
+  }
+  return type->name;
+}
+
+std::optional<CFavouritesURL::Action> ActionFromName(std::string_view name)
+{
+  const auto type = std::ranges::find(FAVOURITE_TYPES, name, &FavouriteType::name);
+  if (type == FAVOURITE_TYPES.end())
+  {
+    return std::nullopt;
+  }
+  return type->action;
+}
+} // unnamed namespace
+} // namespace JSONRPC
 
 JSONRPC_STATUS CFavouritesOperations::GetFavourites(const CVariant& parameterObject,
                                                     CVariant& result)
@@ -30,18 +75,11 @@ JSONRPC_STATUS CFavouritesOperations::GetFavourites(const CVariant& parameterObj
 
   std::string type = !parameterObject["type"].isNull() ? parameterObject["type"].asString() : "";
 
-  std::set<std::string> fields;
-  if (parameterObject.isMember("properties") && parameterObject["properties"].isArray())
-  {
-    for (CVariant::const_iterator_array field = parameterObject["properties"].begin_array();
-         field != parameterObject["properties"].end_array(); ++field)
-      fields.insert(field->asString());
-  }
+  std::set<std::string> fields{RequestedFields(parameterObject)};
 
-  for (int i = 0; i < favourites.Size(); i++)
+  for (const auto& item : favourites)
   {
     CVariant object;
-    CFileItemPtr item = favourites.Get(i);
 
     const CFavouritesURL url(item->GetPath());
     if (!url.IsValid())
@@ -53,38 +91,23 @@ JSONRPC_STATUS CFavouritesOperations::GetFavourites(const CVariant& parameterObj
     if (fields.contains("thumbnail"))
       object["thumbnail"] = item->GetArt(KODI::ART::TYPE::THUMB);
 
+    const std::optional<std::string_view> typeName = NameOf(function);
+    object["type"] = std::string{typeName.value_or("unknown")};
     if (function == CFavouritesURL::Action::ACTIVATE_WINDOW)
     {
-      object["type"] = "window";
       if (fields.contains("window"))
       {
         object["window"] = CWindowTranslator::TranslateWindow(url.GetWindowID());
       }
-      if (fields.contains("windowparameter"))
+      if (fields.contains("windowParameter"))
       {
-        object["windowparameter"] = url.GetTarget();
+        object["windowParameter"] = url.GetTarget();
       }
     }
-    else if (function == CFavouritesURL::Action::PLAY_MEDIA)
+    else if (typeName && fields.contains("path"))
     {
-      object["type"] = "media";
-      if (fields.contains("path"))
-        object["path"] = url.GetTarget();
+      object["path"] = url.GetTarget();
     }
-    else if (function == CFavouritesURL::Action::RUN_SCRIPT)
-    {
-      object["type"] = "script";
-      if (fields.contains("path"))
-        object["path"] = url.GetTarget();
-    }
-    else if (function == CFavouritesURL::Action::START_ANDROID_ACTIVITY)
-    {
-      object["type"] = "androidapp";
-      if (fields.contains("path"))
-        object["path"] = url.GetTarget();
-    }
-    else
-      object["type"] = "unknown";
 
     if (type.empty() || type.compare(object["type"].asString()) == 0)
       result["favourites"].append(object);
@@ -99,12 +122,15 @@ JSONRPC_STATUS CFavouritesOperations::GetFavourites(const CVariant& parameterObj
 JSONRPC_STATUS CFavouritesOperations::AddFavourite(const CVariant& parameterObject,
                                                    CVariant& result)
 {
-  std::string type = parameterObject["type"].asString();
-
-  if (type.compare("unknown") == 0)
+  const std::optional<CFavouritesURL::Action> action =
+      ActionFromName(parameterObject["type"].asString());
+  if (!action)
+  {
     return InvalidParams;
+  }
 
-  if ((type.compare("media") == 0 || type.compare("script") == 0 || type.compare("androidapp") == 0) && !ParameterNotNull(parameterObject, "path"))
+  if (*action != CFavouritesURL::Action::ACTIVATE_WINDOW &&
+      !ParameterNotNull(parameterObject, "path"))
   {
     result["method"] = "Favourites.AddFavourite";
     result["stack"]["message"] = "Missing parameter";
@@ -113,7 +139,8 @@ JSONRPC_STATUS CFavouritesOperations::AddFavourite(const CVariant& parameterObje
     return InvalidParams;
   }
 
-  if (type.compare("window") == 0 && !ParameterNotNull(parameterObject, "window"))
+  if (*action == CFavouritesURL::Action::ACTIVATE_WINDOW &&
+      !ParameterNotNull(parameterObject, "window"))
   {
     result["method"] = "Favourites.AddFavourite";
     result["stack"]["message"] = "Missing parameter";
@@ -127,31 +154,29 @@ JSONRPC_STATUS CFavouritesOperations::AddFavourite(const CVariant& parameterObje
 
   CFileItem item;
   int contextWindow = 0;
-  if (type.compare("window") == 0)
+  if (*action == CFavouritesURL::Action::ACTIVATE_WINDOW)
   {
-    item = CFileItem(parameterObject["windowparameter"].asString(), true);
+    item = CFileItem(parameterObject["windowParameter"].asString(), true);
     contextWindow = CWindowTranslator::TranslateWindow(parameterObject["window"].asString());
     if (contextWindow == WINDOW_INVALID)
       return InvalidParams;
   }
-  else if (type.compare("script") == 0)
+  else if (*action == CFavouritesURL::Action::RUN_SCRIPT)
   {
     if (!URIUtils::IsScript(path))
       path = "script://" + path;
     item = CFileItem(path, false);
   }
-  else if (type.compare("androidapp") == 0)
+  else if (*action == CFavouritesURL::Action::START_ANDROID_ACTIVITY)
   {
     if (!URIUtils::IsAndroidApp(path))
       path = "androidapp://" + path;
     item = CFileItem(path, false);
   }
-  else if (type.compare("media") == 0)
+  else
   {
     item = CFileItem(path, false);
   }
-  else
-    return InvalidParams;
 
   item.SetLabel(title);
   if (ParameterNotNull(parameterObject,"thumbnail"))

@@ -10,6 +10,7 @@
 
 #include "ServiceBroker.h"
 #include "imagefiles/ImageFileURL.h"
+#include "interfaces/json-rpc/JSONRPCFields.h"
 #include "language/LanguageTag.h"
 #include "resources/LocalizeStrings.h"
 #include "resources/ResourcesComponent.h"
@@ -33,6 +34,7 @@
 #include <string_view>
 #include <vector>
 
+namespace FIELD = KODI::JSONRPC::FIELD;
 namespace NFO_ROOT = KODI::VIDEO::NFO_ROOT;
 
 namespace
@@ -855,13 +857,13 @@ void CVideoInfoTag::Serialize(CVariant& value) const
   value["genre"] = m_genre;
   value["country"] = m_country;
   value["tagline"] = m_strTagLine;
-  value["plotoutline"] = m_strPlotOutline;
+  value["plotOutline"] = m_strPlotOutline;
   value["plot"] = m_strPlot;
   value["title"] = m_strTitle;
   value["votes"] = std::to_string(GetRating().votes);
   value["studio"] = m_studio;
   value["trailer"] = m_strTrailer;
-  value["cast"] = CVariant(CVariant::VariantTypeArray);
+  value[FIELD::CAST] = CVariant(CVariant::VariantTypeArray);
   for (const auto& person : m_cast)
   {
     CVariant actor;
@@ -870,10 +872,10 @@ void CVideoInfoTag::Serialize(CVariant& value) const
     actor["order"] = person.order;
     if (!person.thumb.empty())
       actor["thumbnail"] = IMAGE_FILES::URLFromFile(person.thumb);
-    value["cast"].push_back(std::move(actor));
+    value[FIELD::CAST].push_back(std::move(actor));
   }
   m_set.Serialize(value);
-  value["tag"] = m_tags;
+  value[FIELD::TAG] = m_tags;
   m_assetInfo.Serialize(value);
   value["hasvideoversions"] = m_hasVideoVersions;
   value["hasvideoextras"] = m_hasVideoExtras;
@@ -881,28 +883,29 @@ void CVideoInfoTag::Serialize(CVariant& value) const
   value["runtime"] = GetDuration();
   value["file"] = m_strFile;
   value["path"] = m_strPath;
-  value["imdbnumber"] = GetUniqueID();
+  value["imdbNumber"] = GetUniqueID();
   value["mpaa"] = m_strMPAARating;
   value["filenameandpath"] = m_strFileNameAndPath;
-  value["originaltitle"] = m_strOriginalTitle;
+  value["originalTitle"] = m_strOriginalTitle;
   value["originallanguage"] = m_originalLanguage.ToString();
-  value["sorttitle"] = m_strSortTitle;
-  value["episodeguide"] = m_strEpisodeGuide;
+  value["sortTitle"] = m_strSortTitle;
+  value["episodeGuide"] = m_strEpisodeGuide;
   value["premiered"] = m_premiered.IsValid() ? m_premiered.GetAsDBDate() : StringUtils::Empty;
   value["status"] = m_strStatus;
-  value["productioncode"] = m_strProductionCode;
-  value["firstaired"] = m_firstAired.IsValid() ? m_firstAired.GetAsDBDate() : StringUtils::Empty;
-  value["showtitle"] = m_strShowTitle;
+  value["productionCode"] = m_strProductionCode;
+  value["firstAired"] = m_firstAired.IsValid() ? m_firstAired.GetAsDBDate() : StringUtils::Empty;
+  value["showTitle"] = m_strShowTitle;
   value["album"] = m_strAlbum;
   value["artist"] = m_artist;
-  value["playcount"] = GetPlayCount();
-  value["lastplayed"] = m_lastPlayed.IsValid() ? m_lastPlayed.GetAsDBDateTime() : StringUtils::Empty;
+  value[FIELD::PLAY_COUNT] = GetPlayCount();
+  value[FIELD::LAST_PLAYED] =
+      m_lastPlayed.IsValid() ? m_lastPlayed.GetAsDBDateTime() : StringUtils::Empty;
   value["top250"] = m_iTop250;
   value["year"] = GetYear();
   value["season"] = m_iSeason;
   value["episode"] = m_iEpisode;
   for (const auto& i : m_uniqueIDs)
-    value["uniqueid"][i.first] = i.second;
+    value[FIELD::UNIQUE_ID][i.first] = i.second;
 
   value["rating"] = GetRating().rating;
   CVariant ratings{CVariant::VariantTypeObject};
@@ -915,23 +918,24 @@ void CVideoInfoTag::Serialize(CVariant& value) const
 
     ratings[ratingname] = rating;
   }
-  value["ratings"] = ratings;
-  value["userrating"] = m_iUserRating;
+  value[FIELD::RATINGS] = ratings;
+  value[FIELD::USER_RATING] = m_iUserRating;
   value["dbid"] = m_iDbId;
   value["fileid"] = m_iFileId;
   value["track"] = m_iTrack;
-  value["showlink"] = m_showLink;
-  m_streamDetails.Serialize(value["streamdetails"]);
+  value[FIELD::SHOW_LINK] = m_showLink;
+  m_streamDetails.Serialize(value[FIELD::STREAM_DETAILS]);
+  SerializeContentGeometry(value[FIELD::STREAM_DETAILS]);
   CVariant resume{CVariant::VariantTypeObject};
   resume["position"] = m_resumePoint.timeInSeconds;
   resume["total"] = m_resumePoint.totalTimeInSeconds;
-  value["resume"] = resume;
-  value["tvshowid"] = m_iIdShow;
-  value["dateadded"] = m_dateAdded.IsValid() ? m_dateAdded.GetAsDBDateTime() : StringUtils::Empty;
+  value[FIELD::RESUME] = resume;
+  value["tvShowId"] = m_iIdShow;
+  value["dateAdded"] = m_dateAdded.IsValid() ? m_dateAdded.GetAsDBDateTime() : StringUtils::Empty;
   value["type"] = m_type;
-  value["seasonid"] = m_iIdSeason;
-  value["specialsortseason"] = m_iSpecialSortSeason;
-  value["specialsortepisode"] = m_iSpecialSortEpisode;
+  value["seasonId"] = m_iIdSeason;
+  value["specialSortSeason"] = m_iSpecialSortSeason;
+  value["specialSortEpisode"] = m_iSpecialSortEpisode;
 }
 
 int CVideoInfoTag::GetDescribedAudioStreamIndex() const
@@ -1796,6 +1800,28 @@ KODI::VIDEO::GEOMETRY::EffectiveGeometry CVideoInfoTag::ResolveContentGeometry()
   inputs.atRestAspect = KODI::VIDEO::GEOMETRY::ContentGeometryAtRestFromSettings();
 
   return KODI::VIDEO::GEOMETRY::ResolveEffectiveGeometry(inputs);
+}
+
+void CVideoInfoTag::SerializeContentGeometry(CVariant& streamdetails) const
+{
+  if (!HasContentGeometry() || !streamdetails["video"].isArray() || streamdetails["video"].empty())
+    return;
+
+  // ResolveContentGeometry() reads the best stream, which need not be the first listed
+  const CStreamDetail* const best{m_streamDetails.GetNthStream(CStreamDetail::VIDEO, 0)};
+  unsigned int index{0};
+  while (index < streamdetails["video"].size() &&
+         m_streamDetails.GetNthStream(CStreamDetail::VIDEO, static_cast<int>(index) + 1) != best)
+  {
+    ++index;
+  }
+  if (index == streamdetails["video"].size())
+  {
+    return;
+  }
+
+  KODI::VIDEO::GEOMETRY::SerializeEffectiveGeometry(ResolveContentGeometry(),
+                                                    streamdetails["video"][index]["contentRect"]);
 }
 
 bool CVideoInfoTag::IsEmpty() const

@@ -28,6 +28,7 @@
 #include "input/actions/ActionIDs.h"
 #include "interfaces/AnnouncementManager.h"
 #include "messaging/ApplicationMessenger.h"
+#include "messaging/MessengerPayload.h"
 #include "music/tags/MusicInfoTag.h"
 #include "network/Network.h"
 #include "network/Zeroconf.h"
@@ -36,6 +37,7 @@
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
 #include "utils/ArtTypes.h"
+#include "utils/ArtUtils.h"
 #include "utils/EndianSwap.h"
 #include "utils/StringUtils.h"
 #include "utils/SystemInfo.h"
@@ -43,6 +45,7 @@
 
 #include <cstring>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -160,14 +163,16 @@ void CAirTunesServer::RefreshCoverArt(const char *outputFilename/* = NULL*/)
           : std::string{};
   if (!pipeName.empty())
   {
-    // UpdateInfo overwrites the mime type, and an empty url clears the previous thumbnail.
-    CFileItem* item = new CFileItem();
+    // UpdateInfo overwrites the mime type and replaces the whole art map, so an empty url clears
+    // the previous thumbnail and the default icon has to travel with it.
+    auto item = std::make_unique<CFileItem>();
     item->SetPath(pipeName);
     item->SetMimeType("audio/x-xbmc-pcm");
     item->SetArt(KODI::ART::TYPE::THUMB, CFile::Exists(coverArtFile) ? coverArtFile : "");
+    KODI::ART::FillInDefaultIcon(*item);
 
-    CServiceBroker::GetAppMessenger()->PostMsg(TMSG_UPDATE_PLAYER_ITEM, -1, -1,
-                                               static_cast<void*>(item));
+    CServiceBroker::GetAppMessenger()->PostMsg(
+        TMSG_UPDATE_PLAYER_ITEM, -1, -1, KODI::MESSAGING::TransferToMessenger(std::move(item)));
   }
 }
 

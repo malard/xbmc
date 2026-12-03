@@ -9,8 +9,6 @@
 #pragma once
 
 #include "JSONRPCUtils.h"
-#include "interfaces/PlaybackValues.h"
-#include "media/LibraryQuery.h"
 #include "utils/JSONVariantParser.h"
 #include "utils/JSONVariantWriter.h"
 #include "utils/SortUtils.h"
@@ -48,12 +46,6 @@ namespace JSONRPC
    json rpc method calls.*/
   class CJSONUtils
   {
-  public:
-    static void MillisecondsToTimeObject(int time, CVariant &result)
-    {
-      KODI::INTERFACES::MillisecondsToTimeObject(time, result);
-    }
-
   protected:
     //! Empty when the value is not an array.
     static std::set<std::string> FieldNames(const CVariant& properties)
@@ -69,13 +61,19 @@ namespace JSONRPC
       return fields;
     }
 
-    static void HandleLimits(const CVariant &parameterObject, CVariant &result, int size, int &start, int &end)
+    static std::set<std::string> RequestedFields(const CVariant& parameterObject)
+    {
+      return FieldNames(parameterObject["properties"]);
+    }
+
+    static void HandleLimits(
+        const CVariant& parameterObject, CVariant& result, int size, int& start, int& end)
     {
       if (size < 0)
         size = 0;
 
-      start = (int)parameterObject["limits"]["start"].asInteger();
-      end   = (int)parameterObject["limits"]["end"].asInteger();
+      start = static_cast<int>(parameterObject["limits"]["start"].asInteger());
+      end = static_cast<int>(parameterObject["limits"]["end"].asInteger());
       end = (end <= 0 || end > size) ? size : end;
       start = start > end ? end : start;
 
@@ -93,9 +91,9 @@ namespace JSONRPC
 
       // parse the sort attributes
       sortAttributes = SortAttributeNone;
-      if (parameterObject["sort"]["ignorearticle"].asBoolean())
+      if (parameterObject["sort"]["ignoreArticle"].asBoolean())
         sortAttributes = static_cast<SortAttribute>(sortAttributes | SortAttributeIgnoreArticle);
-      if (parameterObject["sort"]["useartistsortname"].asBoolean())
+      if (parameterObject["sort"]["useArtistSortName"].asBoolean())
         sortAttributes = static_cast<SortAttribute>(sortAttributes | SortAttributeUseArtistSortName);
 
       // parse the sort order
@@ -111,8 +109,8 @@ namespace JSONRPC
 
     static void ParseLimits(const CVariant &parameterObject, int &limitStart, int &limitEnd)
     {
-      limitStart = (int)parameterObject["limits"]["start"].asInteger();
-      limitEnd = (int)parameterObject["limits"]["end"].asInteger();
+      limitStart = static_cast<int>(parameterObject["limits"]["start"].asInteger());
+      limitEnd = static_cast<int>(parameterObject["limits"]["end"].asInteger());
     }
 
     /*!
@@ -221,8 +219,6 @@ namespace JSONRPC
     {
       if (transport.compare("Announcing") == 0)
         return Announcing;
-      if (transport.compare("FileDownloadDirect") == 0)
-        return FileDownloadDirect;
       if (transport.compare("FileDownloadRedirect") == 0)
         return FileDownloadRedirect;
 
@@ -264,7 +260,7 @@ namespace JSONRPC
     static inline std::string SchemaValueTypeToString(JSONSchemaType valueType)
     {
       std::vector<JSONSchemaType> types = std::vector<JSONSchemaType>();
-      for (unsigned int value = 0x01; value <= (unsigned int)AnyValue; value *= 2)
+      for (unsigned int value = 0x01; value <= static_cast<unsigned int>(AnyValue); value *= 2)
       {
         if (HasType(valueType, (JSONSchemaType)value))
           types.push_back((JSONSchemaType)value);
@@ -325,7 +321,7 @@ namespace JSONRPC
     static inline void SchemaValueTypeToJson(JSONSchemaType valueType, CVariant &jsonObject)
     {
       jsonObject = CVariant(CVariant::VariantTypeArray);
-      for (unsigned int value = 0x01; value <= (unsigned int)AnyValue; value *= 2)
+      for (unsigned int value = 0x01; value <= static_cast<unsigned int>(AnyValue); value *= 2)
       {
         if (HasType(valueType, (JSONSchemaType)value))
           jsonObject.append(SchemaValueTypeToString((JSONSchemaType)value));
@@ -448,26 +444,26 @@ namespace JSONRPC
     static void SetFromDBDate(const CVariant& jsonDate, CDateTime& date);
 
     static void SetFromDBDateTime(const CVariant& jsonDate, CDateTime& date);
-
-    static bool GetXspFiltering(const std::string &type, const CVariant &filter, std::string &xsp)
-    {
-      if (type.empty() || !filter.isObject())
-        return false;
-
-      CVariant xspObj(CVariant::VariantTypeObject);
-      xspObj["type"] = type;
-
-      if (filter.isMember("field"))
-      {
-        xspObj["rules"]["and"] = CVariant(CVariant::VariantTypeArray);
-        xspObj["rules"]["and"].push_back(filter);
-      }
-      else
-        xspObj["rules"] = filter;
-
-      // Temporary: v14's filter on the library query; JSON-RPC v15 replaces this helper
-      KODI::MEDIA::CLibraryQuery playlist;
-      return playlist.Load(xspObj) && playlist.SaveAsJson(xsp, false);
-    }
   };
-}
+
+  /*!
+   \brief Answers a GetProperties call, reading each property the caller names with \p getValue
+   \return OK, or the first status other than OK that \p getValue answers
+   */
+  template<typename Getter>
+  JSONRPC_STATUS GetNamedProperties(const CVariant& parameterObject,
+                                    CVariant& result,
+                                    const Getter& getValue)
+  {
+    CVariant properties(CVariant::VariantTypeObject);
+    const CVariant& names = parameterObject["properties"];
+    for (auto name = names.begin_array(); name != names.end_array(); ++name)
+    {
+      const std::string property = name->asString();
+      if (const JSONRPC_STATUS status = getValue(property, properties[property]); status != OK)
+        return status;
+    }
+    result = std::move(properties);
+    return OK;
+  }
+} // namespace JSONRPC

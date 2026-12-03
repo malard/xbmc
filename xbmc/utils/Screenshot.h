@@ -31,11 +31,6 @@ public:
                              KODI::RENDERING::CAPTURE::CaptureContent content =
                                  KODI::RENDERING::CAPTURE::CaptureContent::COMPOSITE);
 
-  //! \brief Capture the video-only image and the full composite from the same
-  //! rendered frame into two files in the configured folder
-  //! (screenshotNNNNN.png and screenshotNNNNN-video.png).
-  static void TakeScreenshotBoth();
-
   //! \brief Why a screenshot did not happen, so a caller can say which.
   enum class ScreenshotError
   {
@@ -82,7 +77,7 @@ public:
     unsigned int deleted{0};
   };
 
-  //! \brief Delete screenshots from the configured folder.
+  //! \brief Delete screenshots from the configured folder; an unset folder is NO_FOLDER.
   //! \param file one screenshot, named as TakeScreenshotSync answers or as a bare name; every
   //!             .png in the folder when empty
   static ScreenshotDeletion DeleteScreenshots(const std::string& file = "");

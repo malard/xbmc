@@ -69,6 +69,7 @@ using namespace ANNOUNCEMENT;
 using namespace KODI;
 using namespace KODI::VIDEO;
 using namespace XFILE;
+using KODI::MEDIA::MediaTypeOf;
 using KODI::UTILITY::CDigest;
 
 namespace UPNP
@@ -84,10 +85,9 @@ const char* audio_containers[] = {MUSIC::DB_PATH::GENRES,
                                   MUSIC::DB_PATH::YEARS,
                                   MUSIC::DB_PATH::SINGLES};
 
-const char* video_containers[] = {MEDIA::LIBRARY_PATH::MOVIE_TITLES,
-                                  MEDIA::LIBRARY_PATH::TVSHOW_TITLES,
-                                  VIDEO::DB_PATH::RECENTLY_ADDED_MOVIES,
-                                  VIDEO::DB_PATH::RECENTLY_ADDED_EPISODES};
+const char* video_containers[] = {
+    MEDIA::LIBRARY_PATH::MOVIE_TITLES, MEDIA::LIBRARY_PATH::TVSHOW_TITLES,
+    VIDEO::DB_PATH::RECENTLY_ADDED_MOVIES, VIDEO::DB_PATH::RECENTLY_ADDED_EPISODES};
 
 /*----------------------------------------------------------------------
 |   CUPnPServer::CUPnPServer
@@ -934,12 +934,12 @@ NPT_Result CUPnPServer::BuildResponse(PLT_ActionReference& action,
   // this isn't pretty but needed to properly hide the addons node from clients
   if (StringUtils::StartsWith(items.GetPath(), "library"))
   {
-    for (int i = 0; i < items.Size(); i++)
-    {
-      if (StringUtils::StartsWith(items[i]->GetPath(), "addons") ||
-          StringUtils::EndsWith(items[i]->GetPath(), "/addons.xml/"))
-        items.Remove(i);
-    }
+    erase_if(items,
+             [](const std::shared_ptr<CFileItem>& item)
+             {
+               return StringUtils::StartsWith(item->GetPath(), "addons") ||
+                      StringUtils::EndsWith(item->GetPath(), "/addons.xml/");
+             });
   }
 
   // won't return more than UPNP_MAX_RETURNED_ITEMS items at a time to keep things smooth
@@ -1378,13 +1378,9 @@ NPT_Result CUPnPServer::OnUpdateObject(PLT_ActionReference& action,
       }
       if (playCount.IsEmpty())
       {
-        const MEDIA::TYPE type{updated.GetVideoInfoTag()->GetMediaType()};
-        CServiceBroker::GetAnnouncementManager()->Announce(
-            ANNOUNCEMENT::VideoLibraryEvent{ANNOUNCEMENT::EVENT::LIBRARY::Update{
-                .type = type,
-                .otherType =
-                    type == MEDIA::TYPE::NONE ? updated.GetVideoInfoTag()->m_type : std::string{},
-                .id = updated.GetVideoInfoTag()->m_iDbId}});
+        CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::VideoLibraryEvent{
+            ANNOUNCEMENT::EVENT::LIBRARY::Update{.type = updated.GetVideoInfoTag()->GetMediaType(),
+                                                 .id = updated.GetVideoInfoTag()->m_iDbId}});
       }
       updatelisting = true;
     }

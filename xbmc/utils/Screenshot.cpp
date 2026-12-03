@@ -257,49 +257,6 @@ void CScreenShot::TakeScreenshot(KODI::RENDERING::CAPTURE::CaptureContent conten
   handle->Detach();
 }
 
-void CScreenShot::TakeScreenshotBoth()
-{
-  using namespace KODI::RENDERING::CAPTURE;
-
-  const auto captureService = CServiceBroker::GetCaptureService();
-  if (!captureService)
-    return;
-
-  auto composite = std::make_shared<std::string>();
-  CaptureSpec spec;
-  spec.content = CaptureContent::BOTH;
-  spec.format = CaptureFormat::NATIVE;
-  auto handle = captureService->Submit(
-      spec,
-      [composite](const CaptureResult& result)
-      {
-        if (!result.pixels)
-          return;
-        if (composite->empty())
-        {
-          const std::string dir = ResolveScreenshotDir();
-          if (dir.empty())
-          {
-            CLog::Log(LOGWARNING, "No screenshot path configured");
-            return;
-          }
-          *composite = NextScreenshotFile(dir);
-        }
-        if (composite->empty())
-        {
-          CLog::Log(LOGWARNING, "Too many screen shots or invalid folder");
-          return;
-        }
-        // derive the video name from the same NNNNN so the pair is obvious
-        const std::string file = result.content == CaptureContent::VIDEO
-                                     ? composite->substr(0, composite->length() - 4) + "-video.png"
-                                     : *composite;
-        CLog::Log(LOGDEBUG, "Saving screenshot {}", CURL::GetRedacted(file));
-        WriteCapture(result, file);
-      });
-  handle->Detach();
-}
-
 namespace
 {
 // A bare .png file name, so nothing outside the configured folder can be named.
@@ -564,12 +521,13 @@ CScreenShot::ScreenshotFiles CScreenShot::TakeOwnScreenshotSync(
 CScreenShot::ScreenshotDeletion CScreenShot::DeleteScreenshots(const std::string& file)
 {
   const std::string dir = ScreenshotDir();
+  if (dir.empty())
+  {
+    return {ScreenshotError::NO_FOLDER};
+  }
 
   if (!file.empty())
   {
-    if (dir.empty())
-      return {ScreenshotError::NOT_FOUND};
-
     const std::string path = TargetScreenshotFile(dir, ScreenshotName(file));
     if (path.empty())
       return {ScreenshotError::BAD_TARGET};
@@ -582,10 +540,6 @@ CScreenShot::ScreenshotDeletion CScreenShot::DeleteScreenshots(const std::string
     }
     return {ScreenshotError::NONE, 1};
   }
-
-  // with no folder configured nothing was ever written, so there is nothing to clear
-  if (dir.empty())
-    return {};
 
   CFileItemList items;
   if (!XFILE::CDirectory::GetDirectory(dir, items, ".png",

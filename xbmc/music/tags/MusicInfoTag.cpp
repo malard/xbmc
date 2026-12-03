@@ -9,6 +9,7 @@
 #include "MusicInfoTag.h"
 
 #include "ServiceBroker.h"
+#include "interfaces/json-rpc/JSONRPCFields.h"
 #include "music/Artist.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/Settings.h"
@@ -20,6 +21,7 @@
 #include <algorithm>
 
 using namespace MUSIC_INFO;
+namespace FIELD = KODI::JSONRPC::FIELD;
 
 CMusicInfoTag::CMusicInfoTag(void)
 {
@@ -944,11 +946,11 @@ void CMusicInfoTag::Serialize(CVariant& value) const
   if (m_artist.empty())
     value["artist"] = StringUtils::Split(GetArtistString(), CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_musicItemSeparator);
 
-  value["displayartist"] = GetArtistString();
+  value[FIELD::DISPLAY_ARTIST] = GetArtistString();
   value["displayalbumartist"] = GetAlbumArtistString();
-  value["sortartist"] = GetArtistSort();
+  value[FIELD::SORT_ARTIST] = GetArtistSort();
   value["album"] = m_strAlbum;
-  value["albumartist"] = m_albumArtist;
+  value["albumArtist"] = m_albumArtist;
   value["sortalbumartist"] = m_strAlbumArtistSort;
   value["genre"] = m_genre;
   value["duration"] = m_iDuration;
@@ -956,11 +958,11 @@ void CMusicInfoTag::Serialize(CVariant& value) const
   value["disc"] = GetDiscNumber();
   value["loaded"] = m_bLoaded;
   value["year"] = GetYear(); // Optionally from m_strOriginalDate
-  value["musicbrainztrackid"] = m_strMusicBrainzTrackID;
-  value["musicbrainzartistid"] = m_musicBrainzArtistID;
-  value["musicbrainzalbumid"] = m_strMusicBrainzAlbumID;
-  value["musicbrainzreleasegroupid"] = m_strMusicBrainzReleaseGroupID;
-  value["musicbrainzalbumartistid"] = m_musicBrainzAlbumArtistID;
+  value[FIELD::MUSICBRAINZ_TRACK_ID] = m_strMusicBrainzTrackID;
+  value[FIELD::MUSICBRAINZ_ARTIST_ID] = m_musicBrainzArtistID;
+  value[FIELD::MUSICBRAINZ_ALBUM_ID] = m_strMusicBrainzAlbumID;
+  value[FIELD::MUSICBRAINZ_RELEASE_GROUP_ID] = m_strMusicBrainzReleaseGroupID;
+  value[FIELD::MUSICBRAINZ_ALBUM_ARTIST_ID] = m_musicBrainzAlbumArtistID;
   value["comment"] = m_strComment;
   value["contributors"] = CVariant(CVariant::VariantTypeArray);
   for (const auto& role : m_musicRoles)
@@ -968,52 +970,53 @@ void CMusicInfoTag::Serialize(CVariant& value) const
     CVariant contributor;
     contributor["name"] = role.GetArtist();
     contributor["role"] = role.GetRoleDesc();
-    contributor["roleid"] = role.GetRoleId();
-    contributor["artistid"] = role.GetArtistId();
+    contributor["roleId"] = role.GetRoleId();
+    contributor["artistId"] = role.GetArtistId();
     value["contributors"].push_back(contributor);
   }
-  value["displaycomposer"] = GetArtistStringForRole("composer");   //TCOM
-  value["displayconductor"] = GetArtistStringForRole("conductor"); //TPE3
-  value["displayorchestra"] = GetArtistStringForRole("orchestra");
-  value["displaylyricist"] = GetArtistStringForRole("lyricist");   //TEXT
+  value["displayComposer"] = GetArtistStringForRole("composer");   //TCOM
+  value["displayConductor"] = GetArtistStringForRole("conductor"); //TPE3
+  value["displayOrchestra"] = GetArtistStringForRole("orchestra");
+  value["displayLyricist"] = GetArtistStringForRole("lyricist");   //TEXT
   value["mood"] = StringUtils::Split(m_strMood, CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_musicItemSeparator);
   value["recordlabel"] = m_strRecordLabel;
   value["rating"] = m_Rating;
-  value["userrating"] = m_Userrating;
+  value[FIELD::USER_RATING] = m_Userrating;
   value["votes"] = m_Votes;
-  value["playcount"] = m_iTimesPlayed;
-  value["lastplayed"] = m_lastPlayed.IsValid() ? m_lastPlayed.GetAsDBDateTime() : StringUtils::Empty;
-  value["dateadded"] = m_dateAdded.IsValid() ? m_dateAdded.GetAsDBDateTime() : StringUtils::Empty;
-  value["datenew"] = m_dateNew.IsValid() ? m_dateNew.GetAsDBDateTime() : StringUtils::Empty;
-  value["datemodified"] =
+  value[FIELD::PLAY_COUNT] = m_iTimesPlayed;
+  value[FIELD::LAST_PLAYED] =
+      m_lastPlayed.IsValid() ? m_lastPlayed.GetAsDBDateTime() : StringUtils::Empty;
+  value["dateAdded"] = m_dateAdded.IsValid() ? m_dateAdded.GetAsDBDateTime() : StringUtils::Empty;
+  value["dateNew"] = m_dateNew.IsValid() ? m_dateNew.GetAsDBDateTime() : StringUtils::Empty;
+  value["dateModified"] =
       m_dateUpdated.IsValid() ? m_dateUpdated.GetAsDBDateTime() : StringUtils::Empty;
   value["lyrics"] = m_strLyrics;
-  value["albumid"] = m_iAlbumId;
-  value["compilationartist"] = m_bCompilation;
+  value["albumId"] = m_iAlbumId;
+  value["compilationArtist"] = m_bCompilation;
   value["compilation"] = m_bCompilation;
   switch (GetMediaType())
   {
     case KODI::MEDIA::TYPE::ALBUM:
-      value["releasetype"] = AudioType::ToString(m_albumReleaseType);
+      value["releaseType"] = AudioType::ToString(m_albumReleaseType);
       break;
     case KODI::MEDIA::TYPE::SONG:
-      value["albumreleasetype"] = AudioType::ToString(m_albumReleaseType);
+      value["albumReleaseType"] = AudioType::ToString(m_albumReleaseType);
       break;
     default:
       break;
   }
-  value["isboxset"] = m_bBoxset;
-  value["totaldiscs"] = m_iDiscTotal;
-  value["disctitle"] = m_strDiscSubtitle;
-  value["releasedate"] = m_strReleaseDate;
-  value["originaldate"] = m_strOriginalDate;
-  value["albumstatus"] = m_strReleaseStatus;
+  value[FIELD::IS_BOX_SET] = m_bBoxset;
+  value["totalDiscs"] = m_iDiscTotal;
+  value[FIELD::DISC_TITLE] = m_strDiscSubtitle;
+  value[FIELD::RELEASE_DATE] = m_strReleaseDate;
+  value[FIELD::ORIGINAL_DATE] = m_strOriginalDate;
+  value[FIELD::ALBUM_STATUS] = m_strReleaseStatus;
   value["bpm"] = m_iBPM;
   value["bitrate"] = m_bitrate;
-  value["samplerate"] = m_samplerate;
+  value["sampleRate"] = m_samplerate;
   value["channels"] = m_channels;
-  value["songvideourl"] = m_songVideoURL;
-  value["stationname"] = m_stationName;
+  value[FIELD::SONG_VIDEO_URL] = m_songVideoURL;
+  value["stationName"] = m_stationName;
 }
 
 void CMusicInfoTag::ToSortable(SortItem& sortable, Field field) const

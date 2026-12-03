@@ -39,6 +39,7 @@
 #include "input/actions/ActionIDs.h"
 #include "input/mouse/MouseStat.h"
 #include "interfaces/AnnouncementManager.h"
+#include "interfaces/AnnouncementMessages.h"
 #include "messaging/ApplicationMessenger.h"
 #include "platform/xbmc.h"
 #include "powermanagement/PowerManager.h"
@@ -212,17 +213,9 @@ void CXBMCApp::OnPlayerEvent(const ANNOUNCEMENT::PlayerEvent& event)
     OnPlayBackPaused();
   else if (std::holds_alternative<PLAYER::Stop>(event))
     OnPlayBackStopped();
-  else if (std::holds_alternative<PLAYER::Seek>(event))
-  {
-    m_mediaSessionUpdated = false;
-    UpdateSessionState();
-  }
-  else if (std::holds_alternative<PLAYER::SpeedChanged>(event))
-  {
-    m_mediaSessionUpdated = false;
-    UpdateSessionState();
-  }
-  else if (std::holds_alternative<PLAYER::AVStart>(event))
+  else if (std::holds_alternative<PLAYER::Seek>(event) ||
+           std::holds_alternative<PLAYER::SpeedChanged>(event) ||
+           std::holds_alternative<PLAYER::AVStart>(event))
   {
     m_mediaSessionUpdated = false;
     UpdateSessionState();

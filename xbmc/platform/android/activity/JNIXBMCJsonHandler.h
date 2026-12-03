@@ -36,8 +36,6 @@ namespace jni
       ~CJNITransportLayer() override = default;
 
       // implementations of JSONRPC::ITransportLayer
-      bool PrepareDownload(const char *path, CVariant &details, std::string &protocol) override;
-      bool Download(const char *path, CVariant &result) override;
       int GetCapabilities() override;
     };
 

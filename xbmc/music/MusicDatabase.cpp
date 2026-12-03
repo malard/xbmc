@@ -39,8 +39,6 @@
 #include "guilib/guiinfo/GUIInfoLabels.h"
 #include "imagefiles/ImageFileURL.h"
 #include "interfaces/AnnouncementManager.h"
-#include "language/Language.h"
-#include "media/LibraryQuery.h"
 #include "messaging/helpers/DialogHelper.h"
 #include "messaging/helpers/DialogOKHelper.h"
 #include "music/MusicDbPaths.h"
@@ -53,6 +51,8 @@
 #ifdef HAS_OPTICAL_DRIVE
 #include "network/cddb.h"
 #endif // HAS_OPTICAL_DRIVE
+#include "language/Language.h"
+#include "media/LibraryQuery.h"
 #include "profiles/ProfileManager.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/MediaSourceSettings.h"
@@ -88,6 +88,7 @@ using namespace MUSIC_INFO;
 
 using ADDON::AddonPtr;
 using KODI::MEDIA::MediaSection;
+using KODI::MEDIA::NameOf;
 using KODI::MESSAGING::HELPERS::DialogResponse;
 
 #ifdef HAS_OPTICAL_DRIVE
@@ -373,8 +374,8 @@ void CMusicDatabase::CreateAnalytics()
      the trigger (to avoid recursion), but can set NEW column values before insert or update.
      Meanwhile SQLite triggers cannot set NEW column values in that way, but can update same table.
      Recursion avoided using WHEN but SQLite has PRAGMA recursive-triggers off by default anyway.
-     @todo: once on SQLite v3.31 we could use a generated column for dateModified as real
   */
+  //! @todo once on SQLite v3.31 we could use a generated column for dateModified as real
   bool bisMySQL = StringUtils::EqualsNoCase(
       CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_databaseMusic.type, "mysql");
 
@@ -610,8 +611,8 @@ void CMusicDatabase::CreateNativeDBFunctions()
   /* Functions to do the natural number sorting and all ascii symbol char at top adjustments to
      default utf8_general_ci collation that SQLite does via a collation sequence callback
      function to StringUtils::AlphaNumericCompare
-     !@todo: the video needs these defined too for sorting in DB, then creation can be made common
   */
+  //! @todo the video needs these defined too for sorting in DB, then creation can be made common
   // clang-format off
   // udfFirstNumberPos finds the position of the first digit in a string
   m_pDS->exec("DROP FUNCTION IF EXISTS udfFirstNumberPos");
@@ -1246,7 +1247,8 @@ int CMusicDatabase::AddSong(const int idSong,
     // Song genres added, and genre string updated to use the standardised genre names
     AddSongGenres(idNew, genres);
 
-    AnnounceUpdate(MEDIA::TYPE::SONG, idNew, true);
+    if (m_announceUpdates)
+      AnnounceUpdate(MEDIA::TYPE::SONG, idNew, true);
   }
   catch (...)
   {
@@ -1454,7 +1456,7 @@ int CMusicDatabase::UpdateSong(int idSong,
 
   bool status = ExecuteQuery(strSQL);
 
-  if (status)
+  if (status && m_announceUpdates)
     AnnounceUpdate(MEDIA::TYPE::SONG, idSong);
   return idSong;
 }
@@ -1649,7 +1651,7 @@ int CMusicDatabase::UpdateAlbum(int idAlbum,
   strSQL += PrepareSQL(" WHERE idAlbum = %i", idAlbum);
 
   bool status = ExecuteQuery(strSQL);
-  if (status)
+  if (status && m_announceUpdates)
     AnnounceUpdate(MEDIA::TYPE::ALBUM, idAlbum);
   return idAlbum;
 }
@@ -1990,7 +1992,7 @@ int CMusicDatabase::AddArtist(const std::string& strArtist,
       }
 
       // 2) No MusicBrainz - search for any artist (MB ID or non) with the same name.
-      //    With MusicBrainz IDs this could return multiple artists and is non-determinstic
+      //    With MusicBrainz IDs this could return multiple artists and is non-deterministic
       //    Always pick the first artist ID returned by the DB to return.
     }
     else
@@ -2085,8 +2087,6 @@ int CMusicDatabase::UpdateArtist(int idArtist,
                       " strYearsActive = '%s', strImage = '%s', "
                       " lastScraped = '%s', bScrapedMBID = %i",
                       strArtist.c_str(),
-                      /* strSortName.c_str(),*/
-                      /* strMusicBrainzArtistID.c_str(), */
                       strType.c_str(), strGender.c_str(), strDisambiguation.c_str(), //
                       strBorn.c_str(), strFormed.c_str(), strGenres.c_str(), //
                       strMoods.c_str(), strStyles.c_str(), strInstruments.c_str(), //
@@ -2105,7 +2105,7 @@ int CMusicDatabase::UpdateArtist(int idArtist,
   strSQL += PrepareSQL(" WHERE idArtist = %i", idArtist);
 
   bool status = ExecuteQuery(strSQL);
-  if (status)
+  if (status && m_announceUpdates)
     AnnounceUpdate(MEDIA::TYPE::ARTIST, idArtist);
   return idArtist;
 }
@@ -2135,7 +2135,8 @@ bool CMusicDatabase::UpdateArtistScrapedMBID(int idArtist,
   bool status = ExecuteQuery(strSQL);
   if (status)
   {
-    AnnounceUpdate(MEDIA::TYPE::ARTIST, idArtist);
+    if (m_announceUpdates)
+      AnnounceUpdate(MEDIA::TYPE::ARTIST, idArtist);
     return true;
   }
   return false;
@@ -6087,7 +6088,7 @@ bool CMusicDatabase::GetDiscsByWhere(CMusicDbUrl& musicUrl,
 
     // If there are extra songview WHERE conditions adjust to song or albumview
     // fields, and join Path table for strPath
-    // ! @todo: convert songview fields into to song or albumview fields
+    //! @todo convert songview fields into song or albumview fields
     // But not sure we ever get songview fields in filter - REMOVE??
     if (extFilter.where.find("songview.strPath") != std::string::npos)
     {
@@ -6482,7 +6483,7 @@ bool CMusicDatabase::GetSongsFullByWhere(const std::string& baseDir,
     // navigation. Order is read later from view state and list sorting is then triggered by
     // CGUIMediaWindow::Update in both cases.
     // So sorting here is currently redundant, but the consistent place to do it.
-    // !@ todo: do sorting once, preferably in SQL
+    //! @todo do sorting once, preferably in SQL
     if (sorting.sortBy == SortBy::RANDOM && artistData)
       items.Sort(sorting);
 
@@ -6555,13 +6556,13 @@ struct TranslateJSONField
 const std::array<TranslateJSONField, 35> JSONtoDBArtist = {{
   // Table and single value join fields
   { "artist",                    "string", true,  "strArtist",              "" }, // Label field at top
-  { "sortname",                  "string", true,  "strSortname",            "" },
+  { "sortName",                  "string", true,  "strSortname",            "" },
   { "instrument",                 "array", true,  "strInstruments",         "" },
   { "description",               "string", true,  "strBiography",           "" },
   { "genre",                      "array", true,  "strGenres",              "" },
   { "mood",                       "array", true,  "strMoods",               "" },
   { "style",                      "array", true,  "strStyles",              "" },
-  { "yearsactive",                "array", true,  "strYearsActive",         "" },
+  { "yearsActive",                "array", true,  "strYearsActive",         "" },
   { "born",                      "string", true,  "strBorn",                "" },
   { "formed",                    "string", true,  "strFormed",              "" },
   { "died",                      "string", true,  "strDied",                "" },
@@ -6569,16 +6570,16 @@ const std::array<TranslateJSONField, 35> JSONtoDBArtist = {{
   { "type",                      "string", true,  "strType",                "" },
   { "gender",                    "string", true,  "strGender",              "" },
   { "disambiguation",            "string", true,  "strDisambiguation",      "" },
-  { "musicbrainzartistid",        "array", true,  "strMusicBrainzArtistId", "" }, // Array in schema, but only ever one element
-  { "dateadded",                 "string", true,  "dateAdded",              "" },
-  { "datenew",                   "string", true,  "dateNew",                "" },
-  { "datemodified",              "string", true,  "dateModified",           "" },
+  { "musicBrainzArtistId",        "array", true,  "strMusicBrainzArtistId", "" }, // Array in schema, but only ever one element
+  { "dateAdded",                 "string", true,  "dateAdded",              "" },
+  { "dateNew",                   "string", true,  "dateNew",                "" },
+  { "dateModified",              "string", true,  "dateModified",           "" },
 
   // JOIN fields (multivalue), same order as _JoinToArtistFields
   { "",                                "", false, "isSong",                 "" },
-  { "sourceid",                  "string", false, "idSourceAlbum",          "album_source.idSource AS idSourceAlbum" },
+  { "sourceId",                  "string", false, "idSourceAlbum",          "album_source.idSource AS idSourceAlbum" },
   { "",                          "string", false, "idSourceSong",           "album_source.idSource AS idSourceSong" },
-  { "songgenres",                 "array", false, "idSongGenreAlbum",       "song_genre.idGenre AS idSongGenreAlbum" },
+  { "songGenres",                 "array", false, "idSongGenreAlbum",       "song_genre.idGenre AS idSongGenreAlbum" },
   { "",                           "array", false, "idSongGenreSong",        "song_genre.idGenre AS idSongGenreSong" },
   { "",                                "", false, "strSongGenreAlbum",      "genre.strGenre AS strSongGenreAlbum" },
   { "",                                "", false, "strSongGenreSong",       "genre.strGenre AS strSongGenreSong" },
@@ -6589,7 +6590,7 @@ const std::array<TranslateJSONField, 35> JSONtoDBArtist = {{
   { "roles",                           "", false, "strRole",                "role.strRole" },
   { "",                                "", false, "iOrderRole",             "song_artist.iOrder AS iOrderRole" },
   // Derived from joined tables
-  { "isalbumartist",               "bool", false, "",                       "" },
+  { "isAlbumArtist",               "bool", false, "",                       "" },
   { "thumbnail",                 "string", false, "",                       "" },
   { "fanart",                    "string", false, "",                       "" }
   /*
@@ -6620,7 +6621,7 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
     Filter extFilter;
     CMusicDbUrl musicUrl;
     SortDescription sorting = sortDescription;
-    //! @todo: replace GetFilter to avoid exists as well as JOIn to albm_artist and song_artist tables
+    //! @todo replace GetFilter to avoid exists as well as JOIN to album_artist and song_artist tables
     if (!musicUrl.FromString(baseDir) || !GetFilter(musicUrl, extFilter, sorting))
       return false;
 
@@ -6688,7 +6689,7 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
     Filter albumArtistFilter;
     Filter songArtistFilter;
     DatasetLayout joinLayout(static_cast<size_t>(joinToArtist_enumCount));
-    extFilter.AppendField("artist.idArtist"); // ID "artistid" in JSON
+    extFilter.AppendField("artist.idArtist"); // ID "artistId" in JSON
     std::vector<int> dbfieldindex;
     // JSON "label" field is strArtist which is also output as "artist", query field once output twice
     extFilter.AppendField(JSONtoDBArtist[0].fieldDB);
@@ -6713,7 +6714,7 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
             dbfieldindex.emplace_back(-1);
           else
             dbfieldindex.emplace_back(i);
-          // Field from scaler subquery
+          // Field from scalar subquery
           if (!JSONtoDBArtist[i].SQL.empty())
             extFilter.AppendField(PrepareSQL(JSONtoDBArtist[i].SQL));
           else
@@ -7025,8 +7026,8 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
         {
           // Convert any empty MBid array into an array with one empty element [""]
           // to match the number of artist ID (way other mbid arrays handled)
-          if (artistObj.isMember("musicbrainzartistid") && artistObj["musicbrainzartistid"].empty())
-            artistObj["musicbrainzartistid"].append("");
+          if (artistObj.isMember("musicBrainzArtistId") && artistObj["musicBrainzArtistId"].empty())
+            artistObj["musicBrainzArtistId"].append("");
 
           result["artists"].append(artistObj);
           bHaveArtist = false;
@@ -7036,9 +7037,9 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
         {
           // Initialise fields, ensure those with possible null values are set to correct empty variant type
           if (joinLayout.GetOutput(joinToArtist_idSourceAlbum))
-            artistObj["sourceid"] = CVariant(CVariant::VariantTypeArray);
+            artistObj["sourceId"] = CVariant(CVariant::VariantTypeArray);
           if (joinLayout.GetOutput(joinToArtist_idSongGenreAlbum))
-            artistObj["songgenres"] = CVariant(CVariant::VariantTypeArray);
+            artistObj["songGenres"] = CVariant(CVariant::VariantTypeArray);
           if (joinLayout.GetOutput(joinToArtist_idArt))
             artistObj["art"] = CVariant(CVariant::VariantTypeObject);
           if (joinLayout.GetOutput(joinToArtist_thumbnail))
@@ -7062,7 +7063,7 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
         // New artist
         artistId = record->at(0).get_asInt();
         bHaveArtist = true;
-        artistObj["artistid"] = artistId;
+        artistObj["artistId"] = artistId;
         artistObj["label"] = record->at(1).get_asString();
         artistObj["artist"] = record->at(1).get_asString(); // Always have "artist"
         bIsAlbumArtist = true; //Album artist by default
@@ -7071,7 +7072,7 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
           // Not album artist when fetching song artists too and first row for artist isSong=true
           if (bJoinSongArtist)
             bIsAlbumArtist = !record->at(joinLayout.GetRecNo(joinToArtist_isSong)).get_asBool();
-          artistObj["isalbumartist"] = bIsAlbumArtist;
+          artistObj["isAlbumArtist"] = bIsAlbumArtist;
         }
         for (size_t i = 0; i < dbfieldindex.size(); i++)
           if (dbfieldindex[i] > -1)
@@ -7144,7 +7145,7 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
             if (!found)
             {
               sourceidlist.emplace_back(sourceId);
-              artistObj["sourceid"].append(sourceId);
+              artistObj["sourceId"].append(sourceId);
             }
           }
         }
@@ -7197,9 +7198,9 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
               bGenreFoundViaAlbum = bGenreFoundViaAlbum || bAlbumArtistRow;
               genreidlist.emplace_back(genreId);
               CVariant genreObj;
-              genreObj["genreid"] = genreId;
+              genreObj["genreId"] = genreId;
               genreObj["title"] = strGenre;
-              artistObj["songgenres"].append(genreObj);
+              artistObj["songGenres"].append(genreObj);
             }
           }
         }
@@ -7224,7 +7225,7 @@ bool CMusicDatabase::GetArtistsByWhereJSON(const std::set<std::string, std::less
               {
                 roleidlist.emplace_back(roleId);
                 CVariant roleObj;
-                roleObj["roleid"] = roleId;
+                roleObj["roleId"] = roleId;
                 roleObj["role"] =
                     record->at(joinLayout.GetRecNo(joinToArtist_strRole)).get_asString();
                 artistObj["roles"].append(roleObj);
@@ -7292,38 +7293,38 @@ const std::array<TranslateJSONField, 35> JSONtoDBAlbum = {{
   { "mood",                       "array", true,  "strMoods",               "" },
   { "style",                      "array", true,  "strStyles",              "" },
   { "type",                      "string", true,  "strType",                "" },
-  { "albumlabel",                "string", true,  "strLabel",               "" },
+  { "albumLabel",                "string", true,  "strLabel",               "" },
   { "rating",                     "float", true,  "fRating",                "" },
   { "votes",                    "integer", true,  "iVotes",                 "" },
-  { "userrating",              "unsigned", true,  "iUserrating",            "" },
-  { "isboxset",                 "boolean", true,  "bBoxedSet",              "" },
-  { "musicbrainzalbumid",        "string", true,  "strMusicBrainzAlbumID",  "" },
-  { "displayartist",             "string", true,  "strArtists",             "" }, //strArtistDisp in album table
+  { "userRating",              "unsigned", true,  "iUserrating",            "" },
+  { "isBoxSet",                 "boolean", true,  "bBoxedSet",              "" },
+  { "musicBrainzAlbumId",        "string", true,  "strMusicBrainzAlbumID",  "" },
+  { "displayArtist",             "string", true,  "strArtists",             "" }, //strArtistDisp in album table
   { "compilation",              "boolean", true,  "bCompilation",           "" },
-  { "releasetype",               "string", true,  "strReleaseType",         "" },
-  { "totaldiscs",               "integer", true,  "iDiscTotal",             "" },
-  { "sortartist",                "string", true,  "strArtistSort",          "" },
-  { "musicbrainzreleasegroupid", "string", true,  "strReleaseGroupMBID",    "" },
-  { "playcount",                "integer", true,  "iTimesPlayed",           "" },  // Scalar subquery in view
-  { "dateadded",                 "string", true,  "dateAdded",              "" },
-  { "datenew",                   "string", true,  "dateNew",                "" },
-  { "datemodified",              "string", true,  "dateModified",           "" },
-  { "lastplayed",                "string", true,  "lastPlayed",             "" },  // Scalar subquery in view
-  { "originaldate",              "string", true,  "strOrigReleaseDate",     "" },
-  { "releasedate",               "string", true,  "strReleaseDate",         "" },
-  { "albumstatus",               "string", true,  "strReleaseStatus",       "" },
-  { "albumduration",             "integer", true,  "iAlbumDuration",        "" },
+  { "releaseType",               "string", true,  "strReleaseType",         "" },
+  { "totalDiscs",               "integer", true,  "iDiscTotal",             "" },
+  { "sortArtist",                "string", true,  "strArtistSort",          "" },
+  { "musicBrainzReleaseGroupId", "string", true,  "strReleaseGroupMBID",    "" },
+  { "playCount",                "integer", true,  "iTimesPlayed",           "" },  // Scalar subquery in view
+  { "dateAdded",                 "string", true,  "dateAdded",              "" },
+  { "dateNew",                   "string", true,  "dateNew",                "" },
+  { "dateModified",              "string", true,  "dateModified",           "" },
+  { "lastPlayed",                "string", true,  "lastPlayed",             "" },  // Scalar subquery in view
+  { "originalDate",              "string", true,  "strOrigReleaseDate",     "" },
+  { "releaseDate",               "string", true,  "strReleaseDate",         "" },
+  { "albumStatus",               "string", true,  "strReleaseStatus",       "" },
+  { "albumDuration",             "integer", true,  "iAlbumDuration",        "" },
   // Scalar subquery fields
   { "year",                     "integer", true,  "iYear",                  "CAST(<datefield> AS INTEGER) AS iYear" }, //From strReleaseDate or strOrigReleaseDate
-  { "sourceid",                  "string", true,  "sourceid",               "(SELECT GROUP_CONCAT(album_source.idSource SEPARATOR '; ') FROM album_source WHERE album_source.idAlbum = albumview.idAlbum) AS sources" },
-  { "songgenres",                 "array", true,  "songgenres",             "(SELECT GROUP_CONCAT(DISTINCT CONCAT(genre.idGenre, ',', REPLACE(genre.strGenre, ',', '-'))) FROM song "
+  { "sourceId",                  "string", true,  "sourceid",               "(SELECT GROUP_CONCAT(album_source.idSource SEPARATOR '; ') FROM album_source WHERE album_source.idAlbum = albumview.idAlbum) AS sources" },
+  { "songGenres",                 "array", true,  "songgenres",             "(SELECT GROUP_CONCAT(DISTINCT CONCAT(genre.idGenre, ',', REPLACE(genre.strGenre, ',', '-'))) FROM song "
     "JOIN song_genre ON song.idSong = song_genre.idSong JOIN genre ON song_genre.idGenre = genre.idGenre WHERE song.idAlbum = albumview.idAlbum) AS songgenres" } ,
   // Single value JOIN fields
   { "thumbnail",                  "image", true,  "thumbnail",              "art.url AS thumbnail" }, // or (SELECT art.url FROM art WHERE art.media_id = album.idAlbum AND art.media_type = "album" AND art.type = "thumb") as url
                                                                                                       // JOIN fields (multivalue), same order as _JoinToAlbumFields
-  { "artistid",                   "array", false, "idArtist",               "album_artist.idArtist AS idArtist" },
+  { "artistId",                   "array", false, "idArtist",               "album_artist.idArtist AS idArtist" },
   { "artist",                     "array", false, "strArtist",              "artist.strArtist AS strArtist" },
-  { "musicbrainzalbumartistid",   "array", false, "strArtistMBID",          "artist.strMusicBrainzArtistID AS strArtistMBID" },
+  { "musicBrainzAlbumArtistId",   "array", false, "strArtistMBID",          "artist.strMusicBrainzArtistID AS strArtistMBID" },
   /*
    Album "fanart" and "art" fields of JSON schema are fetched using thumbloader
    and separate queries to allow for fallback strategy.
@@ -7400,7 +7401,7 @@ bool CMusicDatabase::GetAlbumsByWhereJSON(const std::set<std::string, std::less<
     }
     Filter joinFilter;
     DatasetLayout joinLayout(static_cast<size_t>(joinToAlbum_enumCount));
-    extFilter.AppendField("albumview.idAlbum"); // ID "albumid" in JSON
+    extFilter.AppendField("albumview.idAlbum"); // ID "albumId" in JSON
     std::vector<int> dbfieldindex;
     // JSON "label" field is strAlbum which may also be requested as "title", query field once output twice
     extFilter.AppendField(JSONtoDBAlbum[0].fieldDB);
@@ -7429,7 +7430,7 @@ bool CMusicDatabase::GetAlbumsByWhereJSON(const std::set<std::string, std::less<
           else
             dbfieldindex.emplace_back(i);
           if (!JSONtoDBAlbum[i].SQL.empty())
-            // Field from scaler subquery
+            // Field from scalar subquery
             extFilter.AppendField(PrepareSQL(JSONtoDBAlbum[i].SQL));
           else
             // Field from album table
@@ -7565,13 +7566,13 @@ bool CMusicDatabase::GetAlbumsByWhereJSON(const std::set<std::string, std::less<
         if (!albumObj.empty())
         {
           // Split sources string into int array
-          if (albumObj.isMember("sourceid"))
+          if (albumObj.isMember("sourceId"))
           {
             std::vector<std::string> sources =
-                StringUtils::Split(albumObj["sourceid"].asString(), ";");
-            albumObj["sourceid"] = CVariant(CVariant::VariantTypeArray);
+                StringUtils::Split(albumObj["sourceId"].asString(), ";");
+            albumObj["sourceId"] = CVariant(CVariant::VariantTypeArray);
             for (const auto& source : sources)
-              albumObj["sourceid"].append(std::atoi(source.c_str()));
+              albumObj["sourceId"].append(std::atoi(source.c_str()));
           }
           result["albums"].append(albumObj);
           albumObj.clear();
@@ -7582,7 +7583,7 @@ bool CMusicDatabase::GetAlbumsByWhereJSON(const std::set<std::string, std::less<
 
         // New album
         albumId = record->at(0).get_asInt();
-        albumObj["albumid"] = albumId;
+        albumObj["albumId"] = albumId;
         albumObj["label"] = record->at(1).get_asString();
         for (size_t i = 0; i < dbfieldindex.size(); i++)
         {
@@ -7601,15 +7602,15 @@ bool CMusicDatabase::GetAlbumsByWhereJSON(const std::set<std::string, std::less<
                   if (idGenre > 0)
                   {
                     CVariant genreObj;
-                    genreObj["genreid"] = idGenre;
+                    genreObj["genreId"] = idGenre;
                     genreObj["title"] = values[j + 1];
-                    albumObj["songgenres"].append(genreObj);
+                    albumObj["songGenres"].append(genreObj);
                   }
                 }
               }
               // Ensure albums with null songgenres get empty array
-              if (!albumObj.isMember("songgenres"))
-                albumObj["songgenres"] = CVariant(CVariant::VariantTypeArray);
+              if (!albumObj.isMember("songGenres"))
+                albumObj["songGenres"] = CVariant(CVariant::VariantTypeArray);
             }
             else if (JSONtoDBAlbum[dbfieldindex[i]].formatJSON == "integer")
               albumObj[JSONtoDBAlbum[dbfieldindex[i]].fieldJSON] = record->at(1 + i).get_asInt();
@@ -7643,13 +7644,13 @@ bool CMusicDatabase::GetAlbumsByWhereJSON(const std::set<std::string, std::less<
       {
         artistId = record->at(joinLayout.GetRecNo(joinToAlbum_idArtist)).get_asInt();
         if (joinLayout.GetOutput(joinToAlbum_idArtist))
-          albumObj["artistid"].append(artistId);
+          albumObj["artistId"].append(artistId);
         if (artistId == BLANKARTIST_ID)
         {
           if (joinLayout.GetOutput(joinToAlbum_strArtist))
             albumObj["artist"].append(StringUtils::Empty);
           if (joinLayout.GetOutput(joinToAlbum_strArtistMBID))
-            albumObj["musicbrainzalbumartistid"].append(StringUtils::Empty);
+            albumObj["musicBrainzAlbumArtistId"].append(StringUtils::Empty);
         }
         else
         {
@@ -7659,7 +7660,7 @@ bool CMusicDatabase::GetAlbumsByWhereJSON(const std::set<std::string, std::less<
                 record->at(joinLayout.GetRecNo(joinToAlbum_strArtist)).get_asString());
           if (joinLayout.GetOutput(joinToAlbum_strArtistMBID) &&
               joinLayout.GetRecNo(joinToAlbum_strArtistMBID) > -1)
-            albumObj["musicbrainzalbumartistid"].append(
+            albumObj["musicBrainzAlbumArtistId"].append(
                 record->at(joinLayout.GetRecNo(joinToAlbum_strArtistMBID)).get_asString());
         }
       }
@@ -7687,64 +7688,64 @@ namespace
 const std::array<TranslateJSONField, 54> JSONtoDBSong = {{
   // table and single value join fields
   { "title",                     "string", true,  "strTitle",               "" }, // Label field at top
-  { "albumid",                  "integer", true,  "song.idAlbum",           "" },
+  { "albumId",                  "integer", true,  "song.idAlbum",           "" },
   { "",                                "", true,  "song.iTrack",            "" },
-  { "displayartist",             "string", true,  "song.strArtistDisp",     "" },
-  { "sortartist",                "string", true,  "song.strArtistSort",     "" },
+  { "displayArtist",             "string", true,  "song.strArtistDisp",     "" },
+  { "sortArtist",                "string", true,  "song.strArtistSort",     "" },
   { "genre",                      "array", true,  "song.strGenres",         "" },
   { "duration",                 "integer", true,  "iDuration",              "" },
   { "comment",                   "string", true,  "comment",                "" },
   { "",                          "string", true,  "strFileName",            "" },
-  { "musicbrainztrackid",        "string", true,  "strMusicBrainzTrackID",  "" },
-  { "playcount",                "integer", true,  "iTimesPlayed",           "" },
-  { "lastplayed",                "string", true,  "lastPlayed",             "" },
+  { "musicBrainzTrackId",        "string", true,  "strMusicBrainzTrackID",  "" },
+  { "playCount",                "integer", true,  "iTimesPlayed",           "" },
+  { "lastPlayed",                "string", true,  "lastPlayed",             "" },
   { "rating",                     "float", true,  "rating",                 "" },
   { "votes",                    "integer", true,  "votes",                  "" },
-  { "userrating",              "unsigned", true,  "song.userrating",        "" },
+  { "userRating",              "unsigned", true,  "song.userrating",        "" },
   { "mood",                       "array", true,  "mood",                   "" },
-  { "dateadded",                 "string", true,  "song.dateAdded",         "" },
-  { "datenew",                   "string", true,  "song.dateNew",           "" },
-  { "datemodified",              "string", true,  "song.dateModified",      "" },
+  { "dateAdded",                 "string", true,  "song.dateAdded",         "" },
+  { "dateNew",                   "string", true,  "song.dateNew",           "" },
+  { "dateModified",              "string", true,  "song.dateModified",      "" },
   { "file",                      "string", true,  "strPathFile",            "CONCAT(path.strPath, strFilename) AS strPathFile" },
   { "",                          "string", true,  "strPath",                "path.strPath AS strPath" },
   { "album",                     "string", true,  "strAlbum",               "album.strAlbum AS strAlbum" },
-  { "albumreleasetype",          "string", true,  "strAlbumReleaseType",    "album.strReleaseType AS strAlbumReleaseType" },
-  { "musicbrainzalbumid",        "string", true,  "strMusicBrainzAlbumID",  "album.strMusicBrainzAlbumID AS strMusicBrainzAlbumID" },
-  { "disctitle",                 "string", true,  "song.strDiscSubtitle",   "" },
+  { "albumReleaseType",          "string", true,  "strAlbumReleaseType",    "album.strReleaseType AS strAlbumReleaseType" },
+  { "musicBrainzAlbumId",        "string", true,  "strMusicBrainzAlbumID",  "album.strMusicBrainzAlbumID AS strMusicBrainzAlbumID" },
+  { "discTitle",                 "string", true,  "song.strDiscSubtitle",   "" },
   { "bpm",                      "integer", true,  "iBPM",                   "" },
-  { "originaldate",             "string" , true,  "song.strOrigReleaseDate","" },
-  { "releasedate",              "string" , true,  "song.strReleaseDate",    "" },
+  { "originalDate",             "string" , true,  "song.strOrigReleaseDate","" },
+  { "releaseDate",              "string" , true,  "song.strReleaseDate",    "" },
   { "bitrate",                  "integer", true,  "iBitRate",               "" },
-  { "samplerate",               "integer", true,  "iSampleRate",            "" },
+  { "sampleRate",               "integer", true,  "iSampleRate",            "" },
   { "channels",                 "integer", true,  "iChannels",              "" },
-  { "songvideourl",              "string", true,  "strVideoURL",            "" },
+  { "songVideoUrl",              "string", true,  "strVideoURL",            "" },
 
   // JOIN fields (multivalue), same order as _JoinToSongFields
-  { "albumartistid",              "array", false, "idAlbumArtist",          "album_artist.idArtist AS idAlbumArtist" },
-  { "albumartist",                "array", false, "strAlbumArtist",         "albumartist.strArtist AS strAlbumArtist" },
-  { "musicbrainzalbumartistid",   "array", false, "strAlbumArtistMBID",     "albumartist.strMusicBrainzArtistID AS strAlbumArtistMBID" },
+  { "albumArtistId",              "array", false, "idAlbumArtist",          "album_artist.idArtist AS idAlbumArtist" },
+  { "albumArtist",                "array", false, "strAlbumArtist",         "albumartist.strArtist AS strAlbumArtist" },
+  { "musicBrainzAlbumArtistId",   "array", false, "strAlbumArtistMBID",     "albumartist.strMusicBrainzArtistID AS strAlbumArtistMBID" },
   { "",                                "", false, "iOrderAlbumArtist",      "album_artist.iOrder AS iOrderAlbumArtist" },
-  { "artistid",                   "array", false, "idArtist",               "song_artist.idArtist AS idArtist" },
+  { "artistId",                   "array", false, "idArtist",               "song_artist.idArtist AS idArtist" },
   { "artist",                     "array", false, "strArtist",              "songartist.strArtist AS strArtist" },
-  { "musicbrainzartistid",        "array", false, "strArtistMBID",          "songartist.strMusicBrainzArtistID AS strArtistMBID" },
+  { "musicBrainzArtistId",        "array", false, "strArtistMBID",          "songartist.strMusicBrainzArtistID AS strArtistMBID" },
   { "",                                "", false, "iOrderArtist",           "song_artist.iOrder AS iOrderArtist" },
   { "",                                "", false, "idRole",                 "song_artist.idRole" },
   { "",                                "", false, "strRole",                "role.strRole" },
   { "",                                "", false, "iOrderRole",             "song_artist.iOrder AS iOrderRole" },
-  { "genreid",                    "array", false, "idGenre",                "song_genre.idGenre AS idGenre" }, // Not GROUP_CONCAT as can't control order
+  { "genreId",                    "array", false, "idGenre",                "song_genre.idGenre AS idGenre" }, // Not GROUP_CONCAT as can't control order
   { "",                                "", false, "iOrderGenre",            "song_genre.idOrder AS iOrderGenre" },
 
   { "contributors",               "array", false, "Role_All",               "song_artist.idRole AS Role_All" },
-  { "displaycomposer",           "string", false, "Role_Composer",          "song_artist.idRole AS Role_Composer" },
-  { "displayconductor",          "string", false, "Role_Conductor",         "song_artist.idRole AS Role_Conductor" },
-  { "displayorchestra",          "string", false, "Role_Orchestra",         "song_artist.idRole AS Role_Orchestra" },
-  { "displaylyricist",           "string", false, "Role_Lyricist",          "song_artist.idRole AS Role_Lyricist" },
+  { "displayComposer",           "string", false, "Role_Composer",          "song_artist.idRole AS Role_Composer" },
+  { "displayConductor",          "string", false, "Role_Conductor",         "song_artist.idRole AS Role_Conductor" },
+  { "displayOrchestra",          "string", false, "Role_Orchestra",         "song_artist.idRole AS Role_Orchestra" },
+  { "displayLyricist",           "string", false, "Role_Lyricist",          "song_artist.idRole AS Role_Lyricist" },
 
   // Scalar subquery fields
   { "year",                     "integer", true,  "iYear",                  "CAST(<datefield> AS INTEGER) AS iYear" }, //From strReleaseDate or strOrigReleaseDate
   { "track",                    "integer", true,  "track",                  "(iTrack & 0xffff) AS track" },
   { "disc",                     "integer", true,  "disc",                   "(iTrack >> 16) AS disc" },
-  { "sourceid",                  "string", true,  "sourceid",               "(SELECT GROUP_CONCAT(album_source.idSource SEPARATOR '; ') FROM album_source WHERE album_source.idAlbum = song.idAlbum) AS sources" },
+  { "sourceId",                  "string", true,  "sourceid",               "(SELECT GROUP_CONCAT(album_source.idSource SEPARATOR '; ') FROM album_source WHERE album_source.idAlbum = song.idAlbum) AS sources" },
   /*
    Song "thumbnail", "fanart" and "art" fields of JSON schema are fetched using
    thumbloader and separate queries to allow for fallback strategy
@@ -7858,7 +7859,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
     }
     Filter joinFilter;
     DatasetLayout joinLayout(static_cast<size_t>(joinToSongs_enumCount));
-    extFilter.AppendField("song.idSong"); // ID "songid" in JSON
+    extFilter.AppendField("song.idSong"); // ID "songId" in JSON
     std::vector<int> dbfieldindex;
     // JSON "label" field is strTitle which may also be requested as "title", query field once output twice
     extFilter.AppendField(JSONtoDBSong[0].fieldDB);
@@ -7888,7 +7889,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
           else
             dbfieldindex.emplace_back(i);
           if (!JSONtoDBSong[i].SQL.empty())
-            // Field from scaler subquery
+            // Field from scalar subquery
             extFilter.AppendField(PrepareSQL(JSONtoDBSong[i].SQL));
           else
             // Field from song table
@@ -7902,7 +7903,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
           joinLayout.SetField(i - index_idAlbumArtist, JSONtoDBSong[i].SQL, true);
         }
         else
-        { // "contributors", "displaycomposer" etc.
+        { // "contributors", "displayComposer" etc.
           rolefieldlist.emplace_back(JSONtoDBSong[i].fieldJSON);
         }
       }
@@ -7913,8 +7914,8 @@ bool CMusicDatabase::GetSongsByWhereJSON(
     for (int i = 0; i < iAddedFields; i++)
       dbfieldindex.emplace_back(-1); // columns in dataset
 
-    // Build matching list of role id for "displaycomposer", "displayconductor",
-    // "displayorchestra", "displaylyricist"
+    // Build matching list of role id for "displayComposer", "displayConductor",
+    // "displayOrchestra", "displayLyricist"
     if (!rolefieldlist.empty())
     {
       for (const auto& name : rolefieldlist)
@@ -7988,7 +7989,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
                             JSONtoDBSong[index_idAlbumArtist + joinToSongs_idAlbumArtist].SQL);
       }
       // Ensure song.IdAlbum is field of the inline view for join
-      if (!fields.contains("albumid"))
+      if (!fields.contains("albumId"))
       {
         extFilter.AppendField("song.idAlbum"); //Prefer lookup JSONtoDBSong[XXX].dbField);
         dbfieldindex.emplace_back(-1);
@@ -8003,8 +8004,8 @@ bool CMusicDatabase::GetSongsByWhereJSON(
 
     /*
      Song artists
-     JSON schema "artist", "artistid", "musicbrainzartistid", "contributors",
-     "displaycomposer", "displayconductor", "displayorchestra", "displaylyricist",
+     JSON schema "artist", "artistId", "musicBrainzArtistId", "contributors",
+     "displayComposer", "displayConductor", "displayOrchestra", "displayLyricist",
     */
     if (joinLayout.GetFetch(joinToSongs_idArtist) || joinLayout.GetFetch(joinToSongs_strArtist) ||
         joinLayout.GetFetch(joinToSongs_strArtistMBID) || !rolefieldlist.empty())
@@ -8042,7 +8043,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
           joinFilter.AppendOrder("song_artist.idRole, song_artist.iOrder, song_artist.idArtist");
         }
         else
-        { // Get just roles for  "displaycomposer", "displayconductor" etc.
+        { // Get just roles for  "displayComposer", "displayConductor" etc.
           std::string where;
           for (int idRole : roleidlist)
           {
@@ -8166,8 +8167,8 @@ bool CMusicDatabase::GetSongsByWhereJSON(
               }
               else if (songObj.isMember(displayXXX) && songObj[displayXXX].isArray())
               {
-                // Convert "displaycomposer", "displayconductor", "displayorchestra",
-                // and "displaylyricist" arrays into strings
+                // Convert "displayComposer", "displayConductor", "displayOrchestra",
+                // and "displayLyricist" arrays into strings
                 std::vector<std::string> names;
                 for (CVariant::const_iterator_array field = songObj[displayXXX].begin_array();
                      field != songObj[displayXXX].end_array(); ++field)
@@ -8190,7 +8191,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
         {
           // Initialise fields, ensure those with possible null values are set to correct empty variant type
           if (joinLayout.GetOutput(joinToSongs_idGenre))
-            songObj["genreid"] =
+            songObj["genreId"] =
                 CVariant(CVariant::VariantTypeArray); //"genre" set [] by split of array
 
           albumartistId = -1;
@@ -8205,7 +8206,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
         // New song
         songId = record->at(0).get_asInt();
         bHaveSong = true;
-        songObj["songid"] = songId;
+        songObj["songId"] = songId;
         songObj["label"] = record->at(1).get_asString();
         for (size_t i = 0; i < dbfieldindex.size(); i++)
           if (dbfieldindex[i] > -1)
@@ -8230,13 +8231,13 @@ bool CMusicDatabase::GetSongsByWhereJSON(
           }
 
         // Split sources string into int array
-        if (songObj.isMember("sourceid"))
+        if (songObj.isMember("sourceId"))
         {
           std::vector<std::string> sources =
-              StringUtils::Split(songObj["sourceid"].asString(), ";");
-          songObj["sourceid"] = CVariant(CVariant::VariantTypeArray);
+              StringUtils::Split(songObj["sourceId"].asString(), ";");
+          songObj["sourceId"] = CVariant(CVariant::VariantTypeArray);
           for (const auto& source : sources)
-            songObj["sourceid"].append(std::atoi(source.c_str()));
+            songObj["sourceId"].append(std::atoi(source.c_str()));
         }
       }
 
@@ -8250,23 +8251,23 @@ bool CMusicDatabase::GetSongsByWhereJSON(
               bSongArtistDone || (albumartistId > 0); // Not first album artist, skip song artists
           albumartistId = record->at(joinLayout.GetRecNo(joinToSongs_idAlbumArtist)).get_asInt();
           if (joinLayout.GetOutput(joinToSongs_idAlbumArtist))
-            songObj["albumartistid"].append(albumartistId);
+            songObj["albumArtistId"].append(albumartistId);
           if (albumartistId == BLANKARTIST_ID)
           {
             if (joinLayout.GetOutput(joinToSongs_strAlbumArtist))
-              songObj["albumartist"].append(StringUtils::Empty);
+              songObj["albumArtist"].append(StringUtils::Empty);
             if (joinLayout.GetOutput(joinToSongs_strAlbumArtistMBID))
-              songObj["musicbrainzalbumartistid"].append(StringUtils::Empty);
+              songObj["musicBrainzAlbumArtistId"].append(StringUtils::Empty);
           }
           else
           {
             if (joinLayout.GetOutput(joinToSongs_idAlbumArtist))
-              songObj["albumartistid"].append(albumartistId);
+              songObj["albumArtistId"].append(albumartistId);
             if (joinLayout.GetOutput(joinToSongs_strAlbumArtist))
-              songObj["albumartist"].append(
+              songObj["albumArtist"].append(
                   record->at(joinLayout.GetRecNo(joinToSongs_strAlbumArtist)).get_asString());
             if (joinLayout.GetOutput(joinToSongs_strAlbumArtistMBID))
-              songObj["musicbrainzalbumartistid"].append(
+              songObj["musicBrainzAlbumArtistId"].append(
                   record->at(joinLayout.GetRecNo(joinToSongs_strAlbumArtistMBID)).get_asString());
           }
         }
@@ -8282,13 +8283,13 @@ bool CMusicDatabase::GetSongsByWhereJSON(
               record->at(joinLayout.GetRecNo(joinToSongs_idRole)).get_asInt() == 1)
           {
             if (joinLayout.GetOutput(joinToSongs_idArtist))
-              songObj["artistid"].append(artistId);
+              songObj["artistId"].append(artistId);
             if (artistId == BLANKARTIST_ID)
             {
               if (joinLayout.GetOutput(joinToSongs_strArtist))
                 songObj["artist"].append(StringUtils::Empty);
               if (joinLayout.GetOutput(joinToSongs_strArtistMBID))
-                songObj["musicbrainzartistid"].append(StringUtils::Empty);
+                songObj["musicBrainzArtistId"].append(StringUtils::Empty);
             }
             else
             {
@@ -8296,7 +8297,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
                 songObj["artist"].append(
                     record->at(joinLayout.GetRecNo(joinToSongs_strArtist)).get_asString());
               if (joinLayout.GetOutput(joinToSongs_strArtistMBID))
-                songObj["musicbrainzartistid"].append(
+                songObj["musicBrainzArtistId"].append(
                     record->at(joinLayout.GetRecNo(joinToSongs_strArtistMBID)).get_asString());
             }
           }
@@ -8315,12 +8316,12 @@ bool CMusicDatabase::GetSongsByWhereJSON(
                   record->at(joinLayout.GetRecNo(joinToSongs_strArtist)).get_asString();
               contributor["role"] =
                   record->at(joinLayout.GetRecNo(joinToSongs_strRole)).get_asString();
-              contributor["roleid"] = roleId;
-              contributor["artistid"] =
+              contributor["roleId"] = roleId;
+              contributor["artistId"] =
                   record->at(joinLayout.GetRecNo(joinToSongs_idArtist)).get_asInt();
               songObj["contributors"].append(contributor);
             }
-            // "displaycomposer", "displayconductor" etc.
+            // "displayComposer", "displayConductor" etc.
             for (size_t i = 0; i < roleidlist.size(); i++)
             {
               if (roleidlist[i] == roleId)
@@ -8336,7 +8337,7 @@ bool CMusicDatabase::GetSongsByWhereJSON(
       if (!bSongGenreDone && joinLayout.GetRecNo(joinToSongs_idGenre) > -1 &&
           !record->at(joinLayout.GetRecNo(joinToSongs_idGenre)).get_isNull())
       {
-        songObj["genreid"].append(record->at(joinLayout.GetRecNo(joinToSongs_idGenre)).get_asInt());
+        songObj["genreId"].append(record->at(joinLayout.GetRecNo(joinToSongs_idGenre)).get_asInt());
       }
       m_pDS->next();
     }
@@ -8446,7 +8447,7 @@ std::string CMusicDatabase::AlphanumericSortSQL(const std::string& strField,
 {
   /*
   Use custom collation ALPHANUM in SQLite. This handles natural number order, case sensitivity
-  and locale UFT-8 order for accents using the same functionality as fileitem list sorting.
+  and locale UTF-8 order for accents using the same functionality as fileitem list sorting.
   Natural number order is not significant for where clause comparison and use of calculated fields
   means there is no advantage in defining as column default in table create than per query (which
   also makes looking at the db with other tools difficult).
@@ -9858,8 +9859,8 @@ bool CMusicDatabase::GetAlbumFolder(const CAlbum& album,
     }
   }
   // Create a valid unique folder name from album title
-  // @todo: Does UFT8 matter or need normalizing?
-  // @todo: Simplify punctuation removing unicode appostraphes, "..." etc.?
+  //! @todo Does UTF-8 matter or need normalizing?
+  //! @todo Simplify punctuation removing unicode apostrophes, "..." etc.?
   strFolder = CUtil::MakeLegalFileName(album.strAlbum, LegalPath::WIN32_COMPAT);
   StringUtils::Replace(strFolder, " _ ", "_");
 
@@ -9897,8 +9898,8 @@ bool CMusicDatabase::GetArtistFolderName(const std::string& strArtist,
     return false;
 
   // Create a valid unique folder name for artist
-  // @todo: Does UFT8 matter or need normalizing?
-  // @todo: Simplify punctuation removing unicode appostraphes, "..." etc.?
+  //! @todo Does UTF-8 matter or need normalizing?
+  //! @todo Simplify punctuation removing unicode apostrophes, "..." etc.?
   strFolder = CUtil::MakeLegalFileName(strArtist, LegalPath::WIN32_COMPAT);
   StringUtils::Replace(strFolder, " _ ", "_");
 
@@ -10276,7 +10277,6 @@ bool CMusicDatabase::MigrateSources()
     // Fill source and source paths tables
     for (const auto& source : sources)
     {
-      // AddSource(source.strName, source.strPath, source.vecPaths);
       // Add new source
       strSQL = PrepareSQL("INSERT INTO source (idSource, strName, strMultipath) "
                           "VALUES(NULL, '%s', '%s')",
@@ -10490,7 +10490,7 @@ bool CMusicDatabase::GetSourcesByAlbum(int idAlbum, CFileItem* item)
     }
     else
     {
-      //! @todo: handle singles, or don't waste time checking songs
+      //! @todo handle singles, or don't waste time checking songs
       // Album does have any sources, may be a single??
       // Check via song paths, check each source path individually
       // usually fewer source paths than songs
@@ -11876,6 +11876,7 @@ std::string CMusicDatabase::GetItemById(const std::string& itemType, int id) con
 void CMusicDatabase::ExportToXML(const CLibExportSettings& settings,
                                  CGUIDialogProgress* progressDialog /*= nullptr*/)
 {
+  auto& localizeStrings{CServiceBroker::GetResourcesComponent().GetLocalizeStrings()};
   if (!settings.IsItemExported(ELIBEXPORT_ALBUMARTISTS) &&
       !settings.IsItemExported(ELIBEXPORT_SONGARTISTS) &&
       !settings.IsItemExported(ELIBEXPORT_OTHERARTISTS) &&
@@ -12043,10 +12044,9 @@ void CMusicDatabase::ExportToXML(const CLibExportSettings& settings,
                 if (!xmlDoc.SaveFile(nfoFile))
                 {
                   CLog::LogF(LOGERROR, "Album nfo export failed! ('{}')", nfoFile);
-                  CGUIDialogKaiToast::QueueNotification(
-                      CGUIDialogKaiToast::Error,
-                      CServiceBroker::GetResourcesComponent().GetLocalizeStrings().Get(20302),
-                      CURL::GetRedacted(nfoFile));
+                  CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Error,
+                                                        localizeStrings.Get(20302),
+                                                        CURL::GetRedacted(nfoFile));
                   iFailCount++;
                 }
               }
@@ -12187,10 +12187,9 @@ void CMusicDatabase::ExportToXML(const CLibExportSettings& settings,
                   if (!xmlDoc.SaveFile(nfoFile))
                   {
                     CLog::LogF(LOGERROR, "Artist nfo export failed! ('{}')", nfoFile);
-                    CGUIDialogKaiToast::QueueNotification(
-                        CGUIDialogKaiToast::Error,
-                        CServiceBroker::GetResourcesComponent().GetLocalizeStrings().Get(20302),
-                        CURL::GetRedacted(nfoFile));
+                    CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Error,
+                                                          localizeStrings.Get(20302),
+                                                          CURL::GetRedacted(nfoFile));
                     iFailCount++;
                   }
                 }
@@ -12254,9 +12253,7 @@ void CMusicDatabase::ExportToXML(const CLibExportSettings& settings,
 
   if (iFailCount > 0 && progressDialog)
     HELPERS::ShowOKDialogLines(
-        CVariant{20196},
-        CVariant{StringUtils::Format(
-            CServiceBroker::GetResourcesComponent().GetLocalizeStrings().Get(15011), iFailCount)});
+        CVariant{20196}, CVariant{StringUtils::Format(localizeStrings.Get(15011), iFailCount)});
 }
 
 bool CMusicDatabase::ExportSongHistory(TiXmlNode* pNode, CGUIDialogProgress* progressDialog)
@@ -12376,7 +12373,7 @@ void CMusicDatabase::ImportFromXML(const std::string& xmlFile, CGUIDialogProgres
         importedArtist.Load(entry);
         strTitle = importedArtist.strArtist;
 
-        // Match by mbid first (that is definatively unique), then name (no mbid), finally by just name
+        // Match by mbid first (that is definitively unique), then name (no mbid), finally by just name
         int idArtist = GetArtistByMatch(importedArtist);
         if (idArtist > -1)
         {
@@ -12395,7 +12392,7 @@ void CMusicDatabase::ImportFromXML(const std::string& xmlFile, CGUIDialogProgres
         CAlbum importedAlbum;
         importedAlbum.Load(entry);
         strTitle = importedAlbum.strAlbum;
-        // Match by mbid first (that is definatively unique), then title and artist desc (no mbid), finally by just name and artist
+        // Match by mbid first (that is definitively unique), then title and artist desc (no mbid), finally by just name and artist
         int idAlbum = GetAlbumByMatch(importedAlbum);
         if (idAlbum > -1)
         {
@@ -13114,7 +13111,7 @@ int CMusicDatabase::GetOrderFilter(MEDIA::TYPE type,
     DESC = " DESC";
 
   if (sorting.sortBy == SortBy::RANDOM)
-    orderfields.emplace_back(PrepareSQL("RANDOM()")); //Adjusts styntax for MySQL
+    orderfields.emplace_back(PrepareSQL("RANDOM()")); //Adjusts syntax for MySQL
   else
   {
     FieldList fields;
@@ -13670,7 +13667,7 @@ bool CMusicDatabase::GetFilter(CDbUrl& musicUrl, Filter& filter, SortDescription
       }
     }
   }
-  else if (type == MEDIA::CONTENT::SONGS || type == "singles")
+  else if (type == MEDIA::CONTENT::SONGS)
   {
     option = options.find("singles");
     if (option != options.end())

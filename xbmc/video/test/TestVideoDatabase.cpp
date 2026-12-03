@@ -21,6 +21,7 @@
 #include "filesystem/MultiPathDirectory.h"
 #include "filesystem/SpecialProtocol.h"
 #include "imagefiles/ImageFileURL.h"
+#include "profiles/ProfileManager.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/MediaSourceSettings.h"
 #include "settings/Settings.h"
@@ -880,6 +881,40 @@ TEST_F(TestVideoDatabase, AMusicVideosCastIsLoadedOnlyWhenAskedFor)
   EXPECT_EQ("Singer", cast.m_cast[0].strName);
 }
 
+// With a master lock the video's path decides whether it may be named
+TEST_F(TestVideoDatabase, AMusicVideoIsMatchedWithTheMasterLockSet)
+{
+  CProfile& profile{*CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetProfile(0)};
+  std::vector<CMediaSource>& sources{
+      CMediaSourceSettings::GetInstance().GetSources(KODI::MEDIA::MediaSection::VIDEO)};
+  const CProfile::CLock locks{profile.GetLocks()};
+  const std::vector<CMediaSource> restoreSources{sources};
+  const auto restore{[&]
+                     {
+                       profile.SetLocks(locks);
+                       sources = restoreSources;
+                     }};
+
+  CVideoInfoTag tag{Tag("/musicvideos/Song.mkv")};
+  tag.m_artist = {"Singer"};
+  tag.m_strTitle = "Song";
+  tag.m_strAlbum = "Album";
+  const int idVideo{m_db.SetDetailsForMusicVideo(tag, KODI::ART::Artwork{})};
+  ASSERT_GT(idVideo, 0);
+
+  CMediaSource source;
+  source.FromNameAndPaths("musicvideos", {"/musicvideos/"});
+  sources = {source};
+  profile.SetLocks(CProfile::CLock(LockMode::NUMERIC, "1234"));
+  const int unlocked{m_db.GetMatchingMusicVideo("Singer", "Album", "Song")};
+  sources.clear();
+  const int outsideTheSources{m_db.GetMatchingMusicVideo("Singer", "Album", "Song")};
+  restore();
+
+  EXPECT_EQ(idVideo, unlocked);
+  EXPECT_EQ(-1, outsideTheSources);
+}
+
 TEST_F(TestVideoDatabase, AMusicVideoListedIsItsIdAndAnArtistsListIsTitledWithTheirName)
 {
   CVideoInfoTag tag{Tag("/musicvideos/Song.mkv")};
@@ -903,6 +938,56 @@ TEST_F(TestVideoDatabase, AMusicVideoListedIsItsIdAndAnArtistsListIsTitledWithTh
   ASSERT_TRUE(m_db.GetMusicVideosByWhere(url.ToString(), CDatabase::Filter(), byArtist));
   ASSERT_EQ(1, byArtist.Size());
   EXPECT_EQ("Singer", byArtist.GetProperty(KODI::ITEM::PROPERTY::CUSTOM_TITLE).asString());
+}
+
+TEST_F(TestVideoDatabase, AMusicVideoWithoutAnAlbumIsListedByItsArtistButNotAmongAlbums)
+{
+  for (const auto& [file, album] : std::vector<std::pair<std::string, std::string>>{
+           {"/musicvideos/Song.mkv", "Album"}, {"/musicvideos/Single.mkv", ""}})
+  {
+    CVideoInfoTag tag{Tag(file)};
+    tag.m_artist = {"Singer"};
+    tag.m_strAlbum = album;
+    tag.SetGenre({"Pop"});
+    ASSERT_GT(m_db.SetDetailsForMusicVideo(tag, KODI::ART::Artwork{}), 0);
+  }
+
+  for (const std::string path :
+       {"videodb://musicvideos/albums/", "videodb://musicvideos/albums/?genre=Pop"})
+  {
+    CFileItemList items;
+    ASSERT_TRUE(m_db.GetMusicVideoAlbumsNav(path, items)) << path;
+    ASSERT_EQ(1, items.Size()) << path;
+    EXPECT_EQ("Album", items[0]->GetLabel()) << path;
+  }
+
+  CVideoDbUrl artist;
+  ASSERT_TRUE(artist.FromString(
+      "videodb://musicvideos/artists/" +
+      std::to_string(m_db.GetSingleValueInt("SELECT actor_id FROM actor WHERE name = 'Singer'")) +
+      "/"));
+  CFileItemList byArtist;
+  ASSERT_TRUE(m_db.GetMusicVideoAlbumsNav(artist.ToString(), byArtist));
+  EXPECT_EQ(2, byArtist.Size());
+}
+
+TEST_F(TestVideoDatabase, AMusicVideoDirectorIsListedWhenOnlyMainArtistsAreShown)
+{
+  CVideoInfoTag tag{Tag("/musicvideos/Song.mkv")};
+  tag.m_artist = {"Singer"};
+  tag.SetDirector({"Jane Director"});
+  tag.SetGenre({"Pop"});
+  ASSERT_GT(m_db.SetDetailsForMusicVideo(tag, KODI::ART::Artwork{}), 0);
+
+  const CScopedSetting allPerformers{CSettings::SETTING_VIDEOLIBRARY_SHOWPERFORMERS, false};
+  for (const std::string path :
+       {"videodb://musicvideos/directors/", "videodb://musicvideos/directors/?genre=Pop"})
+  {
+    CFileItemList items;
+    ASSERT_TRUE(m_db.GetDirectorsNav(path, items, VideoDbContentType::MUSICVIDEOS)) << path;
+    ASSERT_EQ(1, items.Size()) << path;
+    EXPECT_EQ("Jane Director", items[0]->GetLabel()) << path;
+  }
 }
 
 TEST_F(TestVideoDatabase, AnItemOfABrowseListingIsOfTheKindBrowsedBy)

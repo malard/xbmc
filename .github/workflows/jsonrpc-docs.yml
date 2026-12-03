@@ -1,0 +1,103 @@
+name: JSON-RPC API description
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'xbmc/interfaces/json-rpc/**'
+      - 'tools/jsonrpc/**'
+      - 'docs/jsonrpc/**'
+      - '.github/workflows/jsonrpc-docs.yml'
+  pull_request:
+    paths:
+      - 'xbmc/interfaces/json-rpc/**'
+      - 'tools/jsonrpc/**'
+      - 'docs/jsonrpc/**'
+      - '.github/workflows/jsonrpc-docs.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      # Without jsonschema and the meta-schemas the OpenRPC meta-schema test is
+      # skipped. The meta-schemas are Apache-2.0, so they are fetched rather
+      # than committed; the OpenRPC one is published as JSON only as a release
+      # asset, so its checksum is what pins it.
+      - name: Install jsonschema
+        run: pip install --quiet jsonschema==4.26.0
+
+      - name: Fetch the meta-schemas
+        run: |
+          mkdir -p build/meta-schemas
+          cd build/meta-schemas
+          curl -fsSL -o open-rpc-meta-schema-1.14.9.json \
+            https://github.com/open-rpc/meta-schema/releases/download/1.14.9/open-rpc-meta-schema.json
+          curl -fsSL -o json-schema-tools-meta-schema-1.8.3.json \
+            https://cdn.jsdelivr.net/npm/@json-schema-tools/meta-schema@1.8.3/schema.json
+          sha256sum --strict -c - <<'SUMS'
+          e5f534fb0dd9dd3598d26414e278a8c96e923ee7b54bef7009c499f4c71d0f82  open-rpc-meta-schema-1.14.9.json
+          88ca4358c24a2b03403e4558bd489bf0998cb62a2b6e30b6e593fb34c4a780c8  json-schema-tools-meta-schema-1.8.3.json
+          SUMS
+
+      - name: Unit tests
+        env:
+          KODI_JSONRPC_META_SCHEMAS: ${{ github.workspace }}/build/meta-schemas
+        run: python -m unittest discover -s tools/jsonrpc -p "test_*.py"
+
+  # Publishes to the Pages repository named by the API_DOCS_REPO variable,
+  # using the deploy key in the API_DOCS_DEPLOY_KEY secret.
+  deploy:
+    if: github.event_name == 'push' && vars.API_DOCS_REPO != ''
+    needs: gate
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-deploy
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Build site
+        id: site
+        run: |
+          python tools/jsonrpc/generate_site.py --out build/apidocs
+          echo "vdir=$(cd build/apidocs && ls -d v*/ | tr -d /)" >> "$GITHUB_OUTPUT"
+
+      # Everything generated for a version is under its directory, so that directory is
+      # replaced whole: a page for a removed method, type or notification goes with it.
+      - name: Deploy the version's pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets.API_DOCS_DEPLOY_KEY }}
+          external_repository: ${{ vars.API_DOCS_REPO }}
+          publish_branch: main
+          publish_dir: build/apidocs/${{ steps.site.outputs.vdir }}
+          destination_dir: ${{ steps.site.outputs.vdir }}
+          keep_files: false
+          full_commit_message: 'deploy: ${{ github.repository }}@${{ github.sha }}'
+
+      # The landing page and stylesheet are shared; other versions' directories are kept.
+      - name: Deploy the shared pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets.API_DOCS_DEPLOY_KEY }}
+          external_repository: ${{ vars.API_DOCS_REPO }}
+          publish_branch: main
+          publish_dir: build/apidocs
+          keep_files: true
+          full_commit_message: 'deploy: ${{ github.repository }}@${{ github.sha }}'
