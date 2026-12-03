@@ -948,13 +948,18 @@ TEST_F(TestVideoDatabase, AMusicVideoWithoutAnAlbumIsListedByItsArtistButNotAmon
     CVideoInfoTag tag{Tag(file)};
     tag.m_artist = {"Singer"};
     tag.m_strAlbum = album;
+    tag.SetGenre({"Pop"});
     ASSERT_GT(m_db.SetDetailsForMusicVideo(tag, KODI::ART::Artwork{}), 0);
   }
 
-  CFileItemList albums;
-  ASSERT_TRUE(m_db.GetMusicVideoAlbumsNav("videodb://musicvideos/albums/", albums));
-  ASSERT_EQ(1, albums.Size());
-  EXPECT_EQ("Album", albums[0]->GetLabel());
+  for (const std::string path :
+       {"videodb://musicvideos/albums/", "videodb://musicvideos/albums/?genre=Pop"})
+  {
+    CFileItemList items;
+    ASSERT_TRUE(m_db.GetMusicVideoAlbumsNav(path, items)) << path;
+    ASSERT_EQ(1, items.Size()) << path;
+    EXPECT_EQ("Album", items[0]->GetLabel()) << path;
+  }
 
   CVideoDbUrl artist;
   ASSERT_TRUE(artist.FromString(
