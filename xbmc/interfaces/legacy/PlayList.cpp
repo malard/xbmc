@@ -16,6 +16,7 @@
 #include "playlists/PlayListFactory.h"
 #include "playlists/PlayListFile.h"
 #include "playlists/PlayListFileItemClassify.h"
+#include "utils/ItemProperties.h"
 #include "utils/URIUtils.h"
 
 using namespace KODI;
@@ -144,12 +145,17 @@ namespace XBMCAddon
       if (pos < 0 || pos >= iPlayListSize)
         throw PlayListException("array out of bound");
 
-      // a copy: the playlist owns its items, and nothing outside it changes one in place
-      const std::shared_ptr<CFileItem> item = (*pPlayList)[pos];
-      if (!item)
+      const std::optional<PLAYLIST::PlayListEntry> entry =
+          pPlayList->GetEntry(static_cast<int>(pos));
+      if (!entry)
         throw PlayListException("array out of bound");
 
-      return new XBMCAddon::xbmcgui::ListItem(std::make_shared<CFileItem>(*item));
+      // a copy: the playlist owns its items, and nothing outside it changes one in place
+      auto item = std::make_shared<CFileItem>(*entry->item);
+      item->SetProperty(ITEM::PROPERTY::PLAYLIST_POSITION, static_cast<int>(pos));
+      item->SetProperty(ITEM::PROPERTY::PLAYLIST_DISPLAY_ORDER, entry->playOrderPosition);
+
+      return new XBMCAddon::xbmcgui::ListItem(std::move(item));
     }
   }
 }

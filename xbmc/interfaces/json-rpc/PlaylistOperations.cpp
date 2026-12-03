@@ -259,16 +259,14 @@ JSONRPC_STATUS CPlaylistOperations::GetItems(const CVariant& parameterObject, CV
   if (playList && playList->type)
   {
     // copies, so that filling in details for the reply leaves the playlist's own items alone
-    const PLAYLIST::CPlayList& source =
-        CServiceBroker::GetPlayLists()->GetPlayList(*playList->type);
-    const std::vector<PLAYLIST::PlayListEntry> entries = source.GetEntries();
+    const std::vector<PLAYLIST::PlayListEntry> entries =
+        CServiceBroker::GetPlayLists()->GetPlayList(*playList->type).GetEntries();
     for (int position = 0; position < static_cast<int>(entries.size()); ++position)
     {
-      auto item = std::make_shared<CFileItem>(*entries[position].item);
-      const int displayOrder = source.GetPlayOrderPosition(entries[position].id);
+      const PLAYLIST::PlayListEntry& entry = entries[position];
+      auto item = std::make_shared<CFileItem>(*entry.item);
       item->SetProperty(ITEM::PROPERTY::PLAYLIST_POSITION, position);
-      item->SetProperty(ITEM::PROPERTY::PLAYLIST_DISPLAY_ORDER,
-                        displayOrder < 0 ? position : displayOrder);
+      item->SetProperty(ITEM::PROPERTY::PLAYLIST_DISPLAY_ORDER, entry.playOrderPosition);
       list.Add(std::move(item));
     }
   }
