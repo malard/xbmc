@@ -940,6 +940,51 @@ TEST_F(TestVideoDatabase, AMusicVideoListedIsItsIdAndAnArtistsListIsTitledWithTh
   EXPECT_EQ("Singer", byArtist.GetProperty(KODI::ITEM::PROPERTY::CUSTOM_TITLE).asString());
 }
 
+TEST_F(TestVideoDatabase, AMusicVideoWithoutAnAlbumIsListedByItsArtistButNotAmongAlbums)
+{
+  for (const auto& [file, album] : std::vector<std::pair<std::string, std::string>>{
+           {"/musicvideos/Song.mkv", "Album"}, {"/musicvideos/Single.mkv", ""}})
+  {
+    CVideoInfoTag tag{Tag(file)};
+    tag.m_artist = {"Singer"};
+    tag.m_strAlbum = album;
+    ASSERT_GT(m_db.SetDetailsForMusicVideo(tag, KODI::ART::Artwork{}), 0);
+  }
+
+  CFileItemList albums;
+  ASSERT_TRUE(m_db.GetMusicVideoAlbumsNav("videodb://musicvideos/albums/", albums));
+  ASSERT_EQ(1, albums.Size());
+  EXPECT_EQ("Album", albums[0]->GetLabel());
+
+  CVideoDbUrl artist;
+  ASSERT_TRUE(artist.FromString(
+      "videodb://musicvideos/artists/" +
+      std::to_string(m_db.GetSingleValueInt("SELECT actor_id FROM actor WHERE name = 'Singer'")) +
+      "/"));
+  CFileItemList byArtist;
+  ASSERT_TRUE(m_db.GetMusicVideoAlbumsNav(artist.ToString(), byArtist));
+  EXPECT_EQ(2, byArtist.Size());
+}
+
+TEST_F(TestVideoDatabase, AMusicVideoDirectorIsListedWhenOnlyMainArtistsAreShown)
+{
+  CVideoInfoTag tag{Tag("/musicvideos/Song.mkv")};
+  tag.m_artist = {"Singer"};
+  tag.SetDirector({"Jane Director"});
+  tag.SetGenre({"Pop"});
+  ASSERT_GT(m_db.SetDetailsForMusicVideo(tag, KODI::ART::Artwork{}), 0);
+
+  const CScopedSetting allPerformers{CSettings::SETTING_VIDEOLIBRARY_SHOWPERFORMERS, false};
+  for (const std::string path :
+       {"videodb://musicvideos/directors/", "videodb://musicvideos/directors/?genre=Pop"})
+  {
+    CFileItemList items;
+    ASSERT_TRUE(m_db.GetDirectorsNav(path, items, VideoDbContentType::MUSICVIDEOS)) << path;
+    ASSERT_EQ(1, items.Size()) << path;
+    EXPECT_EQ("Jane Director", items[0]->GetLabel()) << path;
+  }
+}
+
 TEST_F(TestVideoDatabase, AnItemOfABrowseListingIsOfTheKindBrowsedBy)
 {
   CVideoInfoTag movie{Tag("/videos/film.mkv")};
