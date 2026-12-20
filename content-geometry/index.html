@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black bars, Zoom and content geometry</title>
+<style>
+:root {
+  --ground:  #EDEFF1;
+  --surface: #FFFFFF;
+  --sunk:    #E4E8EB;
+  --ink:     #131920;
+  --muted:   #5A6672;
+  --rule:    #D3D9DE;
+  --rule-firm:#B6BFC7;
+  --accent:  #0B6E78;
+  --accent-soft: #DCEDEF;
+  --lit:     #B9862B;
+  --lit-soft:#F2E4C4;
+  --warn:    #A9522A;
+
+  --serif: Constantia, Cambria, "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, "SF Mono", Menlo, monospace;
+
+  --measure: 70ch;
+  --rail: 14.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground:  #0D1013;
+    --surface: #151A1F;
+    --sunk:    #10151A;
+    --ink:     #E4E9ED;
+    --muted:   #8B96A2;
+    --rule:    #252D35;
+    --rule-firm:#38434E;
+    --accent:  #3FB4BE;
+    --accent-soft: #10333A;
+    --lit:     #E0B45C;
+    --lit-soft:#3A2F17;
+    --warn:    #D2854E;
+  }
+}
+:root[data-theme="dark"] {
+  --ground:  #0D1013;
+  --surface: #151A1F;
+  --sunk:    #10151A;
+  --ink:     #E4E9ED;
+  --muted:   #8B96A2;
+  --rule:    #252D35;
+  --rule-firm:#38434E;
+  --accent:  #3FB4BE;
+  --accent-soft: #10333A;
+  --lit:     #E0B45C;
+  --lit-soft:#3A2F17;
+  --warn:    #D2854E;
+}
+:root[data-theme="light"] {
+  --ground:  #EDEFF1;
+  --surface: #FFFFFF;
+  --sunk:    #E4E8EB;
+  --ink:     #131920;
+  --muted:   #5A6672;
+  --rule:    #D3D9DE;
+  --rule-firm:#B6BFC7;
+  --accent:  #0B6E78;
+  --accent-soft: #DCEDEF;
+  --lit:     #B9862B;
+  --lit-soft:#F2E4C4;
+  --warn:    #A9522A;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation: none !important; transition: none !important; }
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- masthead ---------- */
+
+.masthead { border-bottom: 1px solid var(--rule); background: var(--surface); }
+.masthead-inner {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2.75rem 2rem 1.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+}
+.eyebrow .dot { color: var(--rule-firm); }
+.masthead h1 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(2.2rem, 5vw, 3.2rem);
+  line-height: 1.04;
+  letter-spacing: -0.018em;
+  margin: 0;
+}
+.standfirst {
+  font-size: 1.12rem;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 56ch;
+  margin: 0;
+}
+.factbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2.2rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1rem;
+}
+.fact { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.3rem 0; }
+.fact dt {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.fact dd { margin: 0; font-family: var(--mono); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+
+/* ---------- summary band ---------- */
+
+.band { border-bottom: 1px solid var(--rule); background: var(--sunk); }
+.band-inner {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.9rem 2rem 2rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1.5rem 2.5rem;
+}
+.tldr h2 {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 0.6rem;
+  font-weight: 600;
+}
+.tldr p, .tldr ul { max-width: 46ch; }
+.tldr p { margin: 0; font-size: 0.97rem; }
+.tldr ul { margin: 0; padding-left: 1.1rem; font-size: 0.92rem; }
+.tldr li { margin-bottom: 0.3rem; }
+.tldr li:last-child { margin-bottom: 0; }
+
+/* ---------- shell ---------- */
+
+.shell {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 2rem 5rem;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  gap: 3.25rem;
+  align-items: start;
+}
+
+.rail {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 2.25rem 1.5rem 2.25rem 0;
+  border-right: 1px solid var(--rule);
+}
+.rail h2 {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 0.8rem;
+  font-weight: 600;
+}
+.rail ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; }
+.rail li { counter-increment: toc; }
+.rail a {
+  display: block;
+  padding: 0.28rem 0 0.28rem 2rem;
+  font-size: 0.855rem;
+  line-height: 1.3;
+  color: var(--muted);
+  text-decoration: none;
+  position: relative;
+  border-left: 2px solid transparent;
+  margin-left: -1px;
+}
+.rail a::before {
+  content: counter(toc, decimal-leading-zero);
+  position: absolute;
+  left: 0.55rem;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--rule-firm);
+}
+.rail a:hover { color: var(--ink); }
+.rail a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rail a.here { color: var(--accent); border-left-color: var(--accent); }
+.rail a.here::before { color: var(--accent); }
+
+/* ---------- content ---------- */
+
+.content { padding: 2.25rem 0 0; min-width: 0; }
+section { margin: 0 0 3rem; scroll-margin-top: 1.5rem; }
+
+h2.sec {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.8rem;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  margin: 0 0 0.3rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+h2.sec .num {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  flex: none;
+}
+.sec-rule { border: 0; border-top: 1px solid var(--rule-firm); margin: 0 0 1.35rem; }
+
+h3 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.2rem;
+  margin: 1.9rem 0 0.55rem;
+}
+
+p, ul, ol.prose { max-width: var(--measure); }
+p { margin: 0 0 0.9rem; }
+ul.prose, ol.prose { margin: 0 0 1rem; padding-left: 1.15rem; }
+ul.prose li, ol.prose li { margin-bottom: 0.35rem; }
+
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+code, .mono { font-family: var(--mono); font-size: 0.875em; }
+p code, li code, td code {
+  background: var(--sunk);
+  border: 1px solid var(--rule);
+  padding: 0.05em 0.32em;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.lead { font-size: 1.05rem; line-height: 1.55; color: var(--ink); max-width: 62ch; }
+
+/* ---------- notes ---------- */
+
+.note {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  padding: 0.75rem 1rem;
+  margin: 1.1rem 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  max-width: var(--measure);
+}
+.note.caution { border-left-color: var(--warn); background: var(--lit-soft); }
+.note p { margin: 0 0 0.5rem; max-width: none; }
+.note p:last-child { margin: 0; }
+.note-label {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.note.caution .note-label { color: var(--warn); }
+
+/* ---------- tables ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+  margin: 1rem 0 1.4rem;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+table { border-collapse: collapse; width: 100%; font-size: 0.875rem; min-width: 34rem; }
+th, td { text-align: left; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+thead th {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+  background: var(--sunk);
+  white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: 0; }
+td.m, th.m { font-family: var(--mono); font-size: 0.79rem; white-space: nowrap; }
+td.w { min-width: 10rem; }
+.chip {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid var(--rule-firm);
+  color: var(--muted);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.chip.brk { border-color: var(--warn); color: var(--warn); }
+.chip.ok { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- code ---------- */
+
+pre {
+  background: var(--sunk);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-firm);
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  margin: 1rem 0 1.35rem;
+  tab-size: 2;
+}
+pre code { background: none; border: 0; padding: 0; font-size: inherit; white-space: pre; }
+.c-com { color: var(--muted); font-style: italic; }
+
+/* ---------- figures ---------- */
+
+figure {
+  margin: 1.35rem 0 1.5rem;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  padding: 1.2rem;
+  max-width: var(--measure);
+}
+figure svg { display: block; width: 100%; height: auto; }
+
+/* ---------- footer ---------- */
+
+footer { border-top: 1px solid var(--rule); background: var(--surface); padding: 2rem 2rem 3rem; }
+.footer-inner { max-width: 76rem; margin: 0 auto; font-size: 0.83rem; color: var(--muted); }
+.footer-inner p { max-width: 60ch; margin: 0; }
+
+/* ---------- theme toggle ---------- */
+
+.toggle {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 20;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--rule-firm);
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.toggle:hover { color: var(--ink); border-color: var(--accent); }
+.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 60rem) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rail {
+    position: static;
+    max-height: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+    padding: 1.35rem 0;
+  }
+  .rail ol { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
+  .rail a { padding-left: 1.6rem; border-left: 0; }
+}
+@media (max-width: 40rem) {
+  .masthead-inner, .band-inner, .shell, footer { padding-left: 1.15rem; padding-right: 1.15rem; }
+}
+
+/* ---------- this guide: wide, picture-led ---------- */
+
+:root { --measure: 78ch; }
+.masthead-inner, .band-inner, .shell, .footer-inner { max-width: 120rem; }
+.masthead .standfirst { max-width: 70ch; }
+
+.steps { counter-reset: step; list-style: none; padding: 0; margin: 0 0 1.4rem; max-width: var(--measure); }
+.steps > li {
+  counter-increment: step;
+  position: relative;
+  padding: 0.15rem 0 0.75rem 2.6rem;
+}
+.steps > li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0.1rem;
+  width: 1.75rem; height: 1.75rem;
+  border-radius: 50%;
+  background: var(--accent); color: var(--surface);
+  font-family: var(--mono); font-size: 0.85rem; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.path { font-family: var(--mono); font-size: 0.86em; color: var(--accent); white-space: nowrap; }
+
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: 1.1rem;
+  margin: 1.2rem 0 1.6rem;
+}
+.shots.three { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
+.shot {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+}
+.shot img, .shot video { display: block; width: 100%; height: auto; background: #000; }
+.shot figcaption { padding: 0.6rem 0.8rem 0.75rem; font-size: 0.9rem; line-height: 1.45; }
+.shot figcaption b { display: block; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.2rem; }
+.shot.bad { border-color: var(--warn); }
+.shot.bad figcaption b { color: var(--warn); }
+.shot.good { border-color: var(--accent); }
+.shot.good figcaption b { color: var(--accent); }
+
+.example { margin: 2.2rem 0 2.6rem; }
+.example h3 { margin-top: 0; }
+
+.video-wrap { max-width: 72rem; margin: 1.2rem 0 1.6rem; border: 1px solid var(--rule); background: #000; }
+.video-wrap video { display: block; width: 100%; height: auto; }
+
+.ai { border: 1px solid var(--rule-firm); background: var(--surface); padding: 1.2rem 1.4rem; max-width: 72rem; }
+.ai pre { margin: 0.6rem 0 1rem; }
+.ai h3:first-child { margin-top: 0; }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="eyebrow">
+      <span>Kodi&nbsp;v23</span><span class="dot">/</span>
+      <span>User guide</span><span class="dot">/</span>
+      <span>Settings &rsaquo; System &rsaquo; Screen &amp; aspect ratio</span>
+    </div>
+    <h1>Black bars, Zoom and content geometry</h1>
+    <p class="standfirst">Zoom guessed. Content geometry looks. Kodi now measures where the picture
+      actually sits inside every video, so each title lands right on its own, and you never touch a
+      zoom slider again.</p>
+
+    <dl class="factbar">
+      <div class="fact"><dt>Setup time</dt><dd>2 minutes, once</dd></div>
+      <div class="fact"><dt>Settings level</dt><dd>Advanced</dd></div>
+      <div class="fact"><dt>Off by default</dt><dd>yes, turn it on</dd></div>
+      <div class="fact"><dt>Replaces</dt><dd>Zoom, Zoom 110/120%, Wide zoom, zoom slider, Minimise black bars</dd></div>
+    </dl>
+  </div>
+</header>
+
+<div class="band">
+  <div class="band-inner">
+
+    <div class="tldr">
+      <h2>Plainly</h2>
+      <p>Zoom made every video bigger by the same rule, whether it needed it or not. It fixed some
+        films and quietly cut the picture off others. Content geometry measures each video first,
+        then does exactly what that video needs: no more, no less.</p>
+    </div>
+
+    <div class="tldr">
+      <h2>Just tell me what to press</h2>
+      <ul>
+        <li>Settings &rsaquo; System, set the level to <b>Advanced</b>.</li>
+        <li>Screen &amp; aspect ratio &rsaquo; turn on <b>Detect content aspect ratio</b> and <b>Rescale the picture as its aspect ratio changes</b>.</li>
+        <li>While a video plays, pick a <b>View mode</b>: <b>Normal</b> (see the whole picture) or <b>Fill and clip</b> (no bars, ever). <b>Set as default for all media</b>.</li>
+      </ul>
+    </div>
+
+    <div class="tldr">
+      <h2>Where to look</h2>
+      <ul>
+        <li><a href="#setup">&sect;01</a> the two-minute setup.</li>
+        <li><a href="#examples">&sect;03</a> Zoom vs content geometry, same files, real screenshots.</li>
+        <li><a href="#used-to">&sect;05</a> "I used Zoom for X": what to do now.</li>
+        <li><a href="#scope">&sect;07</a> projector and scope screen owners: what this was built for.</li>
+        <li><a href="#ai">&sect;09</a> AI assistants: the whole setup as data.</li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+
+<div class="shell">
+
+  <nav class="rail" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#setup">Two-minute setup</a></li>
+      <li><a href="#why">Why Zoom went</a></li>
+      <li><a href="#examples">Side by side</a></li>
+      <li><a href="#modes">Which view mode</a></li>
+      <li><a href="#used-to">I used to use...</a></li>
+      <li><a href="#changing">Films that change shape</a></li>
+      <li><a href="#scope">Scope screens</a></li>
+      <li><a href="#trouble">If it isn't working</a></li>
+      <li><a href="#ai">For AI assistants</a></li>
+    </ol>
+  </nav>
+
+  <main class="content">
+
+  <!-- 1 -->
+  <section id="setup">
+    <h2 class="sec"><span class="num">01</span>The two-minute setup</h2>
+    <hr class="sec-rule">
+    <p class="lead">For a TV or a monitor. Do this once and forget about it.</p>
+
+    <ol class="steps">
+      <li>Open <span class="path">Settings &rsaquo; System</span> and switch the settings level (bottom left) to
+        <b>Advanced</b>. Everything below is hidden at Standard, which is why so many people
+        think it doesn't exist.</li>
+      <li>Go to <span class="path">Screen &amp; aspect ratio</span>. Under <b>Detection</b>, turn on
+        <b>Detect content aspect ratio</b>.</li>
+      <li>Turn on <b>Rescale the picture as its aspect ratio changes</b>. Kodi now reads the
+        picture while it plays: files, discs, recordings, the lot.</li>
+      <li>Optional, for a library: turn on <b>Measure titles away from playback</b>. Kodi measures
+        a title before its first play (a short wait, once) and as a library scan adds it. <b>Scan
+        library for content aspect ratios</b> does the whole library in the background. It takes
+        hours for a big library, and you can carry on watching.</li>
+      <li>Play anything. Open the video settings from the player controls, choose a
+        <b>View mode</b> (see <a href="#modes">&sect;04</a>) and press <b>Set as default for all
+        media</b>.</li>
+      <li>Leave <b>Screen aspect ratio</b> at <b>Same as the display</b>. That one is for projector
+        screens (<a href="#scope">&sect;07</a>).</li>
+    </ol>
+
+    <div class="shots">
+      <figure class="shot">
+        <img src="img/settings-detection.jpg" alt="Settings, System, Screen and aspect ratio, with the Detection group switched on" loading="lazy">
+        <figcaption><b>Settings &rsaquo; System &rsaquo; Screen &amp; aspect ratio</b>Detection switched on. The rest of the page can stay at its defaults on a TV.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="img/osd-viewmode.jpg" alt="The video settings dialog during playback, with the View mode setting" loading="lazy">
+        <figcaption><b>During playback &rsaquo; Video settings</b>View mode, then Set as default for all media, so every video uses it.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="why">
+    <h2 class="sec"><span class="num">02</span>Why Zoom went</h2>
+    <hr class="sec-rule">
+    <p class="lead">Zoom never knew what was in the picture. It looked at the shape of the
+      <i>file</i>, never at the picture inside it, and made a guess.</p>
+
+    <p>A video file is a rectangle (the <b>frame</b>). The picture inside it (the
+      <b>content</b>) is often a different shape, with black bars baked in around it. A 2.40 film
+      on a Blu-ray is a 16:9 frame with black bars above and below the picture. An old TV channel
+      sends 16:9 shows inside a 4:3 frame, with bars all round. Kodi used to know only the frame.</p>
+
+    <p>So Zoom, and the zoom slider people turned to when Zoom didn't work, had three habits:</p>
+    <ul class="prose">
+      <li><b>It cut picture off videos that didn't need it.</b> Zoom fills the screen from the
+        frame's shape, so a genuine 4:3 show loses a quarter of its picture, top and bottom.</li>
+      <li><b>It did nothing where you most wanted it.</b> A film with bars baked into a 16:9 frame
+        looks 16:9 to Zoom, so Zoom leaves the bars alone.</li>
+      <li><b>The slider stayed where you left it.</b> Set it to 1.33 to rescue one film, and the next
+        16:9 episode loses a third of its picture, and you never notice, because there is nothing
+        on screen to tell you what is missing.</li>
+    </ul>
+    <p>Most people who used Zoom never saw what it cost them. They saw bars disappear, which looked
+      like a win. Content geometry gets you the same win without the hidden cost, because it
+      measures first: where the picture really is, title by title, even scene by scene.</p>
+
+    <div class="note">
+      <span class="note-label">The difference in one line</span>
+      <p>Zoom applies one rule to every video. Content geometry measures every video and applies
+        the right answer to each one.</p>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section id="examples">
+    <h2 class="sec"><span class="num">03</span>Side by side: the same files, then and now</h2>
+    <hr class="sec-rule">
+    <p class="lead">Every picture here is a real Kodi screenshot on a 16:9 screen. The test picture
+      has a round sun (stretching turns it into an egg) and a figure standing near each edge
+      (cropping cuts them off).</p>
+
+    <div class="example">
+      <h3>A 16:9 show inside a 4:3 frame (an SD channel, an old DVD)</h3>
+      <div class="shots three">
+        <figure class="shot bad">
+          <img src="img/v22-windowbox-normal.jpg" alt="A small picture in the middle of the screen with black bars on all four sides" loading="lazy">
+          <figcaption><b>Before: Normal</b>A postage stamp. Bars on all four sides.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="img/v22-windowbox-zoom.jpg" alt="The picture filling the screen" loading="lazy">
+          <figcaption><b>Before: Zoom</b>Fixed. This is the case that taught everyone to reach for Zoom.</figcaption>
+        </figure>
+        <figure class="shot good">
+          <img src="img/new-windowbox-normal.jpg" alt="The picture filling the screen" loading="lazy">
+          <figcaption><b>Now: Normal, detection on</b>Fixed too, with no zoom at all. Kodi measured the picture and showed it at its real size.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="example">
+      <h3>A real 4:3 show: the one Zoom quietly ruined</h3>
+      <div class="shots three">
+        <figure class="shot bad">
+          <img src="img/v22-tv43-zoom.jpg" alt="A 4:3 show zoomed to fill the screen, its title cut off at the top" loading="lazy">
+          <figcaption><b>Before: Zoom left on</b>A quarter of the picture is gone, top and bottom. The caption at the top has vanished, and nothing tells you.</figcaption>
+        </figure>
+        <figure class="shot good">
+          <img src="img/new-tv43-normal.jpg" alt="The whole 4:3 picture, with bars at the sides" loading="lazy">
+          <figcaption><b>Now: Normal, detection on</b>The whole picture. Same setting as the example above, the right answer for both.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="img/new-tv43-fill.jpg" alt="The 4:3 show filling the screen, top and bottom trimmed" loading="lazy">
+          <figcaption><b>Now: Fill and clip</b>Fill and clip does what it says: a 4:3 show loses its top and bottom, exactly as with Zoom. That is the price of no bars, and why Normal is the recommended default.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="example">
+      <h3>A 2.40 film with the bars baked into a 16:9 frame (most Blu-rays, most streams)</h3>
+      <div class="shots three">
+        <figure class="shot bad">
+          <img src="img/v22-scopebars-zoom.jpg" alt="The film with black bars above and below, Zoom having done nothing" loading="lazy">
+          <figcaption><b>Before: Zoom</b>Nothing happens. The file is 16:9, so Zoom thinks there is nothing to do.</figcaption>
+        </figure>
+        <figure class="shot bad">
+          <img src="img/v22-scopebars-zoom133.jpg" alt="The film zoomed to fill the screen, the figures at the edges cut off" loading="lazy">
+          <figcaption><b>Before: zoom slider at 1.33</b>Fills, so people set the slider and moved on...</figcaption>
+        </figure>
+        <figure class="shot bad">
+          <img src="img/v22-tv169-zoom133.jpg" alt="A 16:9 episode zoomed by a third, its title and both figures cut off" loading="lazy">
+          <figcaption><b>...and the next 16:9 episode</b>The slider is still at 1.33. A third of the picture is gone: the caption, both people.</figcaption>
+        </figure>
+      </div>
+      <div class="shots three">
+        <figure class="shot good">
+          <img src="img/new-scopebars-normal.jpg" alt="The whole film, letterboxed" loading="lazy">
+          <figcaption><b>Now: Normal</b>The whole picture, every pixel of it. The bars left are there because the film is wider than the screen.</figcaption>
+        </figure>
+        <figure class="shot good">
+          <img src="img/new-scopebars-fill.jpg" alt="The film filling the screen, its sides trimmed" loading="lazy">
+          <figcaption><b>Now: Fill and clip</b>Fills the screen, trimming the sides by exactly what this film needs. Kodi found the baked-in bars itself.</figcaption>
+        </figure>
+        <figure class="shot good">
+          <img src="img/new-tv169-fill.jpg" alt="The 16:9 episode, whole and untouched" loading="lazy">
+          <figcaption><b>Now: Fill and clip, next episode</b>Untouched. It already fills the screen, so nothing is cut. No slider to forget.</figcaption>
+        </figure>
+      </div>
+      <p>Fill and clip still cuts the sides of a 2.40 film on a 16:9 screen: there is no other way
+        to fill the screen without stretching. The difference is that it cuts exactly what that film
+        needs, finds bars that Zoom couldn't see, and leaves everything else alone.</p>
+    </div>
+
+    <div class="example">
+      <h3>A 1.85 film: thin bars, and a little stretch nobody notices</h3>
+      <div class="shots">
+        <figure class="shot">
+          <img src="img/new-flat185-normal.jpg" alt="A 1.85 film with thin bars above and below" loading="lazy">
+          <figcaption><b>Now: Normal</b>Thin bars, because 1.85 is a touch wider than 16:9.</figcaption>
+        </figure>
+        <figure class="shot good">
+          <img src="img/new-flat185-stretch.jpg" alt="The 1.85 film filling the screen" loading="lazy">
+          <figcaption><b>Now: Stretch to fill</b>Stretched 4% to fill. Within the limit (10% by default), so it fills; nothing is cut. A film that would need more than the limit is left alone.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="modes">
+    <h2 class="sec"><span class="num">04</span>Which view mode?</h2>
+    <hr class="sec-rule">
+    <p class="lead">Pick one, set it as the default, done. With detection on, all of them use the
+      measured picture, not the file's frame.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>View mode</th><th>What you get</th><th>Pick it if</th></tr></thead>
+        <tbody>
+          <tr><td><b>Normal</b></td><td>The whole picture, as big as fits. Bars baked into the video are removed; the only bars left are the ones the picture's own shape needs.</td><td>You want to see everything the director shot. <b>The recommended default.</b></td></tr>
+          <tr><td><b>Fill and clip</b></td><td>No bars, ever. The picture is scaled to cover the screen and whatever hangs over the edges is trimmed, the exact amount each video needs. Never stretched.</td><td>You hate black bars more than you love the edges of the picture. This is what you wanted Zoom for.</td></tr>
+          <tr><td><b>Stretch to fill</b></td><td>Fills the screen by stretching, but only when the stretch is small (up to <b>Stretch to fill limit</b>, 10% by default, in <span class="path">Settings &rsaquo; Player &rsaquo; Videos</span>). Bigger mismatches are left alone. Nothing is cut.</td><td>You don't mind a slight stretch to lose thin bars on 1.85 films.</td></tr>
+          <tr><td>Stretch 4:3, Stretch 16:9</td><td>Stretch the picture to that shape.</td><td>A channel broadcasts at the wrong shape (squashed or stretched people).</td></tr>
+          <tr><td>Original size</td><td>One video pixel per screen pixel.</td><td>You are testing something.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">
+      <span class="note-label">Fill and clip</span>
+      <p>Fill and clip is new: it is xbmc/xbmc pull request 31485. Until that is merged, Normal and
+        Stretch to fill are what a nightly offers.</p>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="used-to">
+    <h2 class="sec"><span class="num">05</span>"I used to use..." What to do now</h2>
+    <hr class="sec-rule">
+    <p class="lead">Every retired mode, and what replaces it. In every case, turn detection on first
+      (<a href="#setup">&sect;01</a>).</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>You used</th><th>For</th><th>Now</th><th>Why it's better</th></tr></thead>
+        <tbody>
+          <tr><td>Zoom</td><td>Filling the screen with a widescreen film</td><td><b>Fill and clip</b></td><td>Also removes bars baked into the video, which Zoom couldn't see.</td></tr>
+          <tr><td>Zoom</td><td>Fixing a small picture with bars all round (16:9 in a 4:3 frame)</td><td><b>Normal</b></td><td>Fixes it without cutting anything, and doesn't crop the next real 4:3 show.</td></tr>
+          <tr><td>Zoom amount slider</td><td>"Zoom until the bars go"</td><td><b>Fill and clip</b></td><td>Exactly enough for each video, worked out per title. Nothing to forget at 1.33.</td></tr>
+          <tr><td>Zoom 110% / 120% width</td><td>Losing some of the bars on scope films, not all</td><td><b>Normal</b> or <b>Fill and clip</b></td><td>See below.</td></tr>
+          <tr><td>Wide zoom, Stretch 16:9 non-linear</td><td>4:3 shows on a 16:9 TV without side bars</td><td><b>Normal</b>, or <b>Stretch 16:9</b> if you really want them full width</td><td>Non-linear stretch bends the picture. Normal shows it as made.</td></tr>
+          <tr><td>Minimise black bars</td><td>Losing thin bars by stretching</td><td><b>Stretch to fill</b></td><td>It used to stretch every film by up to the limit, and still leave bars on scope films. Now it either fills the screen or does nothing.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>"I want to lose some of the bars, not all of them"</h3>
+    <p>Zoom 110% and 120% were a halfway house: a bit of picture lost, a bit of bar kept. Content
+      geometry doesn't do halfway, on purpose: halfway gives you the worst of both, edges cut
+      <i>and</i> bars on screen. Pick the one you mind less. If losing the edges of a scope film
+      bothers you, Normal is the honest answer; if the bars bother you, Fill and clip removes them
+      as cheaply as possible.</p>
+  </section>
+
+  <!-- 6 -->
+  <section id="changing">
+    <h2 class="sec"><span class="num">06</span>Films that change shape</h2>
+    <hr class="sec-rule">
+    <p class="lead">Some films switch shape mid-scene: IMAX sequences open up taller than the rest.
+      With <b>Rescale the picture as its aspect ratio changes</b> on, Kodi follows the picture from
+      the frame it changes on. No zoom setting could ever do this.</p>
+
+    <div class="shots">
+      <figure class="shot">
+        <img src="img/new-imax-240.jpg" alt="A 2.40 scene" loading="lazy">
+        <figcaption><b>A regular 2.40 scene</b>Same file, same setting...</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="img/new-imax-190.jpg" alt="A taller 1.90 IMAX scene" loading="lazy">
+        <figcaption><b>The IMAX scene, seconds later</b>...the picture opens up to the taller shape on its own.</figcaption>
+      </figure>
+    </div>
+
+    <p><b>Variable aspect ratio content</b> (in <span class="path">Screen &amp; aspect ratio &rsaquo;
+      During playback</span>) decides what such a film is treated as overall:</p>
+    <ul class="prose">
+      <li><b>Use envelope ratio + bars</b> (default): big enough for every scene. Nothing is ever cut.</li>
+      <li><b>Use dominant ratio + clip</b>: the shape the film is mostly in. The taller scenes lose
+        their top and bottom, and the film never changes size on you.</li>
+    </ul>
+  </section>
+
+  <!-- 7 -->
+  <section id="scope">
+    <h2 class="sec"><span class="num">07</span>Scope screens: what this was built for</h2>
+    <hr class="sec-rule">
+    <p class="lead">A home cinema with a wide 2.40 screen and an ordinary 16:9 projector. This is
+      where content geometry stops being nice to have and becomes the only thing that works.</p>
+
+    <div class="video-wrap">
+      <video src="video/scope-screen.mp4" controls preload="metadata" playsinline></video>
+    </div>
+
+    <h3>The problem</h3>
+    <p>The projector is zoomed so that a 2.40 film fills the screen edge to edge (this is called
+      constant image height). Its 16:9 picture is now taller than the screen: the top and bottom
+      spill off onto the wall or the masking. Anything Kodi draws there is lost: menus, subtitles,
+      the top of a 16:9 show. And Kodi only knows the 16:9 frame of the file, so it has no idea
+      where the film actually is.</p>
+
+    <h3>What Kodi does once you tell it the screen's shape</h3>
+    <ul class="prose">
+      <li><b>Nothing is drawn outside the screen.</b> Not the picture, not the menus, not a
+        subtitle, not the mouse pointer.</li>
+      <li><b>Scope films fill the screen exactly.</b> The baked-in bars are cut, not drawn.</li>
+      <li><b>16:9 and 4:3 shows sit inside it at full height</b>, with bars at the sides, the way a
+        cinema does it.</li>
+      <li><b>The skin uses its wide layout</b> where it has one, so menus fill the screen undistorted.</li>
+      <li><b>IMAX scenes</b> follow your Variable aspect ratio content choice.</li>
+    </ul>
+
+    <div class="shots">
+      <figure class="shot">
+        <img src="img/scope-film.jpg" alt="A scope film filling the 2.40 band in the middle of a 16:9 output" loading="lazy">
+        <figcaption><b>A 2.40 film</b>Fills the screen. The black above and below is what the projector throws off the screen.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="img/scope-tv169.jpg" alt="A 16:9 episode inside the 2.40 band, with bars at the sides" loading="lazy">
+        <figcaption><b>A 16:9 episode</b>Inside the screen at full height. Nothing spills onto the wall.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="img/scope-osd.jpg" alt="The player controls drawn inside the 2.40 band" loading="lazy">
+        <figcaption><b>The player controls</b>Inside the screen, where you can see them.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="img/scope-home.jpg" alt="The settings menu drawn in the 2.40 band" loading="lazy">
+        <figcaption><b>The menus</b>The skin's wide layout, in the screen's shape.</figcaption>
+      </figure>
+    </div>
+
+    <h3>Setting up a scope screen</h3>
+    <ol class="steps">
+      <li><span class="path">Settings &rsaquo; System &rsaquo; Screen &amp; aspect ratio</span>, level Advanced.</li>
+      <li><b>Screen alignment</b>: draws a true-shape frame for each ratio you pick. Set the
+        projector's zoom, position and lens shift so the 2.40 frame lands exactly on your screen.
+        Do this optically: nothing is corrected in software afterwards.</li>
+      <li><b>Screen aspect ratio</b>: <b>2.40 - Scope</b> (or whatever your screen is). The skin reloads.</li>
+      <li>Under Detection, the same as a TV: <b>Detect content aspect ratio</b>, <b>Rescale the
+        picture as its aspect ratio changes</b>, and ideally <b>Measure titles away from
+        playback</b>, so the shape is known before the first frame (which is what masking needs).</li>
+      <li>With masking or a lens on your screen: <b>Lay the OSD out against</b> &rsaquo; <b>The
+        picture</b>, so the controls never land on the mask.</li>
+      <li>Optional: <b>Maintain original OSD aspect ratio</b> holds a skin that has only a 16:9 layout
+        at its own shape instead of stretching it.</li>
+    </ol>
+    <p>With a screen shape set, only Normal makes sense as a view mode; the others are taken off the
+      list, and Stretch to fill limit and Display 4:3 videos as are greyed out, because a stretched
+      picture would no longer line up with the screen.</p>
+    <p>Motorised masking, anamorphic lenses and automation (Kodi announces every change of shape
+      over JSON-RPC, with the rectangles in the message) are covered in the
+      <a href="../screen-aspect-ratio/">full reference</a>.</p>
+  </section>
+
+  <!-- 8 -->
+  <section id="trouble">
+    <h2 class="sec"><span class="num">08</span>If it isn't working</h2>
+    <hr class="sec-rule">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What you see</th><th>Why</th><th>Do this</th></tr></thead>
+        <tbody>
+          <tr><td>I can't find any of these settings</td><td>They are at the Advanced level.</td><td>Switch the settings level (bottom left of Settings) to Advanced.</td></tr>
+          <tr><td>Stretch to fill does nothing on a scope film</td><td>It only stretches, and only by up to 20%. A 2.40 film on a 16:9 screen would need about a 35% stretch, so it is left alone, on purpose.</td><td>Use <b>Fill and clip</b>.</td></tr>
+          <tr><td>Normal still shows bars on a scope film</td><td>Those are Kodi's own bars: the film is wider than your screen, and Normal shows all of it.</td><td>That is correct. If you want them gone, use <b>Fill and clip</b>.</td></tr>
+          <tr><td>The small picture with bars all round stays small</td><td>Nothing has been measured.</td><td>Check <b>Detect content aspect ratio</b> and <b>Rescale the picture as its aspect ratio changes</b> are both on.</td></tr>
+          <tr><td>Live detection does nothing on Android (Shield and friends)</td><td>Live detection can't read hardware-decoded frames on Android yet. It works on Windows (including DXVA), Apple platforms and anything decoded in software.</td><td>Turn on <b>Measure titles away from playback</b>: library titles are then measured ahead of time, which works everywhere.</td></tr>
+          <tr><td>A DVD or an internet stream isn't measured ahead</td><td>Those are skipped by the ahead-of-time measurement.</td><td>Live detection still reads them while they play.</td></tr>
+          <tr><td>A dark scene makes the picture jump smaller for a moment</td><td>A shot with dark edges can look like bars.</td><td>Raise <b>Confirm a smaller picture for</b> (Expert level) to a few frames.</td></tr>
+          <tr><td>People look squashed or stretched on one channel</td><td>The channel itself sends the wrong shape. There is no bar to measure.</td><td>Use the <b>Stretch 16:9</b> or <b>Stretch 4:3</b> view mode for that channel.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section id="ai">
+    <h2 class="sec"><span class="num">09</span>For AI assistants</h2>
+    <hr class="sec-rule">
+    <p class="lead">If you are an AI helping someone set this up: everything you need is below, and
+      in plain text at <a href="ai.md">ai.md</a>. Ask the user one question: <i>TV/monitor, or a
+      projector on a wider screen?</i> Then apply the matching recipe.</p>
+    <div class="ai">
+      <h3>What it is</h3>
+      <p>Kodi measures where the picture sits inside the frame, removes bars encoded in the video, and
+        applies the view mode to the real picture. It replaced the Zoom modes, the zoom slider and
+        Minimise black bars. Off by default; settings at the Advanced level, under
+        <span class="path">Settings &rsaquo; System &rsaquo; Screen &amp; aspect ratio</span>.</p>
+
+      <h3>Recipe: TV or monitor</h3>
+<pre><code><span class="c-com">// Settings.SetSettingValue, one call each</span>
+videoscreen.rasteraspect            = 0      <span class="c-com">// Same as the display</span>
+videoscreen.extractcontentgeometry  = true   <span class="c-com">// Detect content aspect ratio</span>
+videoscreen.livecontentgeometry     = true   <span class="c-com">// Rescale the picture as its aspect ratio changes</span>
+videoscreen.contentgeometryonscan   = true   <span class="c-com">// optional; recommended on Android</span>
+
+<span class="c-com">// View mode: Player.SetViewMode {"viewmode": ...} per playback.</span>
+<span class="c-com">// Default for all videos: GUI only (Video settings, View mode, Set as default for all media).</span>
+normal        <span class="c-com">// whole picture, no unneeded bars (recommended)</span>
+fillandclip   <span class="c-com">// no bars ever, edges trimmed exactly as needed (xbmc/xbmc#31485)</span>
+stretchtofill <span class="c-com">// small stretch within videoplayer.stretchtofill % (0-20, default 10), never crops</span></code></pre>
+
+      <h3>Recipe: projector on a scope screen</h3>
+<pre><code>videoscreen.rasteraspect            = 240    <span class="c-com">// screen ratio x 100: 185, 200, 220, 235, 240, 255, 276 ...</span>
+videoscreen.extractcontentgeometry  = true
+videoscreen.livecontentgeometry     = true
+videoscreen.contentgeometryonscan   = true   <span class="c-com">// shape known before the first frame</span>
+videoscreen.osdplaying              = 1      <span class="c-com">// 1 = The picture (masking / lens), 0 = The whole screen</span>
+videoscreen.variablecontentgeometry = 0      <span class="c-com">// 0 = envelope + bars (never crop), 1 = dominant + clip</span>
+videoscreen.guikeepshape            = false  <span class="c-com">// true only for a skin with a single 16:9 layout</span>
+<span class="c-com">// First: Screen alignment, align the projector optically to the frame.</span>
+<span class="c-com">// With a screen ratio set, view modes other than normal act as normal.</span>
+<span class="c-com">// Automation: Player.OnContentGeometryChange (TCP), Player.SetGeometry,</span>
+<span class="c-com">// Player.SetDeclaredAspectRatio, VideoLibrary.RefreshContentGeometry.</span></code></pre>
+
+      <h3>Retired mode -&gt; replacement</h3>
+<pre><code>Zoom (fill a widescreen film)              -&gt; fillandclip
+Zoom (small picture, bars on all sides)    -&gt; normal, detection on
+Zoom amount slider / custom zoom           -&gt; fillandclip
+Zoom 110% / 120% width                     -&gt; normal or fillandclip (no partial mode, by design)
+Wide zoom, Stretch 16:9 non-linear         -&gt; normal, or stretch16x9
+Minimise black bars                        -&gt; stretchtofill</code></pre>
+
+      <h3>Gotchas</h3>
+<pre><code>Settings hidden            -&gt; settings level Advanced
+Android + hardware decode  -&gt; live detection does not run; set contentgeometryonscan = true (library titles)
+DVDs, internet streams     -&gt; not measured ahead; live detection still reads them
+Dark scenes shrink picture -&gt; videoscreen.livegeometrynarrow = 3..5 (frames, Expert)
+Squashed people on a channel -&gt; stretch16x9 / stretch4x3 (wrong shape at source, nothing to measure)
+Title measured wrong       -&gt; VideoLibrary.RefreshContentGeometry (thorough) or Player.SetDeclaredAspectRatio</code></pre>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <p>Content geometry user guide. Screenshots are from real Kodi builds: "before" from a build with the
+      zoom modes, "now" from current master plus the Fill and clip pull request. Not a Team Kodi publication.</p>
+  </div>
+</footer>
+
+<button class="toggle" id="themeToggle" type="button" aria-label="Switch between light and dark theme">Theme</button>
+
+<script>
+(function () {
+  document.getElementById('themeToggle').addEventListener('click', function () {
+    var root = document.documentElement;
+    var current = root.getAttribute('data-theme');
+    if (!current) {
+      current = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    root.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+  });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('.rail a'));
+  var sections = links.map(function (a) {
+    return document.getElementById(a.getAttribute('href').slice(1));
+  });
+
+  function mark() {
+    var best = 0;
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i] && sections[i].getBoundingClientRect().top <= 120) { best = i; }
+    }
+    links.forEach(function (a, i) { a.classList.toggle('here', i === best); });
+  }
+
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (!ticking) {
+      window.requestAnimationFrame(function () { mark(); ticking = false; });
+      ticking = true;
+    }
+  }, { passive: true });
+  mark();
+})();
+</script>
+
+</body>
+</html>
